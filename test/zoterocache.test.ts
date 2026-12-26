@@ -404,6 +404,45 @@ describe("ZoteroCache", () => {
     assert.equal(store.records.has("old"), false);
   });
 
+  it("finds an author by the full surname, which the app splits, and shows and links it whole", async () => {
+    const authors = [
+      [{ family: "Dijk", given: "David", "non-dropping-particle": "van" }, "van Dijk"],
+      [{ family: "Fuente-Nunez", given: "Cesar", "non-dropping-particle": "de la" }, "de la Fuente-Nunez"],
+      [{ family: "Artagnan", given: "Charles", "non-dropping-particle": "d'" }, "d'Artagnan"],
+      [{ family: "Khwarizmi", given: "M.", "non-dropping-particle": "al-" }, "al-Khwarizmi"],
+      [{ family: "Hooft", given: "Gerard", "non-dropping-particle": "'t" }, "'t Hooft"],
+      // As zotero.org sends it
+      [{ family: "von Blume", given: "Julia" }, "von Blume"],
+    ] as const;
+    const server = new FakeServer();
+    authors.forEach(([name], i) => {
+      const item = paper(`PAPER00${i}`, `Title ${i}`, "");
+      item.csljson = { ...item.csljson!, author: [name] };
+      server.add(item);
+    });
+    const { cache } = make(server);
+    await cache.refresh();
+    for (const [name, surname] of authors) {
+      const [hit, ...rest] = cache.search(`${name.given} ${surname}`);
+      assert.equal(hit?.linkText, `${surname}, Nature, 2021`);
+      assert.equal(hit.meta, `${surname} · Nature · 2021`);
+      assert.deepEqual(rest, []);
+    }
+  });
+
+  it("finds an author by a particle or suffix the app takes out of the first name", async () => {
+    const server = new FakeServer();
+    const [beethoven, king] = [paper("PAPER001", "One", ""), paper("PAPER002", "Two", "")];
+    beethoven.csljson!.author = [{ family: "Beethoven", given: "Ludwig", "dropping-particle": "van" }];
+    king.csljson!.author = [{ family: "King", given: "Martin Luther", suffix: "Jr." }];
+    server.add(beethoven);
+    server.add(king);
+    const { cache } = make(server);
+    await cache.refresh();
+    assert.equal(cache.search("ludwig van beethoven")[0]?.linkText, "Beethoven, Nature, 2021");
+    assert.equal(cache.search("martin luther king jr")[0]?.linkText, "King, Nature, 2021");
+  });
+
   it("saves only the list that changed", async () => {
     const server = library();
     const { cache, store } = make(server);

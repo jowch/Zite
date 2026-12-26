@@ -44,6 +44,16 @@ describe("Citation picker", function () {
     await browser.waitUntil(async () => (await citations("live")).includes("[1]"), { timeoutMsg: "the new citation was not rendered" });
   });
 
+  it("finds an author by a full surname that Zotero splits, and links it whole", async function () {
+    await pickerIn("insert-citation");
+    await browser.keys("van dijk");
+    await browser.waitUntil(async () => (await suggestions()).length > 0, { timeoutMsg: "no suggestions" });
+    expect((await suggestions())[0]).toContain("van Dijk, Sharma · Cell · 2018");
+    await browser.keys("Enter");
+    await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
+    expect(await noteText()).toContain("[van Dijk, Cell, 2018](zotero://select/library/items/VANDIJK8)");
+  });
+
   it("finds items in a group library", async function () {
     await pickerIn("insert-citation");
     await browser.keys("attention vaswani");

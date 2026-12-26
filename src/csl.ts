@@ -7,6 +7,9 @@ export interface CslName {
   family?: string;
   given?: string;
   literal?: string;
+  "non-dropping-particle"?: string;
+  "dropping-particle"?: string;
+  suffix?: string;
 }
 
 export interface CslItem {
