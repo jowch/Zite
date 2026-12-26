@@ -52,17 +52,22 @@ function removeMedia(root: HTMLElement): LeftOut {
   return leftOut;
 }
 
-/** The lines, with a line break between them. */
-const withBreaks = (lines: string[], doc: Document) => lines.flatMap((line, i) => (i ? [doc.createElement("br"), line] : [line]));
+/** Replaces what the element holds with the lines, with a line break between them. */
+function setLines(el: Element, lines: string[]): void {
+  el.empty();
+  lines.forEach((line, i) => {
+    if (i) el.createEl("br");
+    el.appendText(line);
+  });
+}
 
 /**
  * In a list, Word takes each newline in code for a new item, even the last, so they become line breaks.
- * Neither Word nor a browser shows a single one at the end, and two show as a blank line, as the newlines did.
+ * Neither Word nor a browser shows a single one at the end. Two show as a blank line in a browser, as the
+ * newlines did, but not in Word.
  */
 function keepCodeInItems(root: HTMLElement): void {
-  root.querySelectorAll("li pre > code").forEach((code) => {
-    code.replaceChildren(...withBreaks(code.textContent.split("\n"), root.ownerDocument));
-  });
+  root.querySelectorAll("li pre > code").forEach((code) => setLines(code, code.textContent.split("\n")));
 }
 
 /** Leaves plain HTML that Google Docs and Word import cleanly. */
@@ -81,7 +86,7 @@ function simplify(root: HTMLElement): void {
     // An inline equation can't end in a comment, which would hide its closing $.
     if (mark === "$$" && lines[lines.length - 1].includes("%")) lines.push(mark);
     else lines[lines.length - 1] += mark;
-    el.replaceChildren(...withBreaks(lines, root.ownerDocument));
+    setLines(el, lines);
   });
   root.querySelectorAll("a.internal-link").forEach((a) => a.replaceWith(...Array.from(a.childNodes)));
   root.querySelectorAll("*").forEach((el) => {
