@@ -6,6 +6,10 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ## [Unreleased]
 
+### Fixed
+
+- Searching for an author such as "van Dijk" or "de la Cruz" by the full surname now finds their papers when Zite reads from the Zotero app. New citation links, the search results and the short references shown while Zotero is closed use the full surname too, instead of "Dijk"; links already in your notes stay as they are. The first time Zotero is open after this update, Zite reads your papers from it again. ([#NN])
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

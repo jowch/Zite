@@ -18,7 +18,9 @@ import { ZoteroError, isUnavailable } from "./csl.ts";
 import { type PickerEntry, fold, search, toEntry, tokens } from "./search.ts";
 
 /** Bumped when what a saved library holds changes shape, so an old copy is refilled rather than read. */
-export const CACHE_FORMAT = 4;
+export const CACHE_FORMAT = 5;
+/** The last format whose names from the app lack their particles ("Dijk" for "van Dijk"); see read(). */
+const SPLIT_NAMES_FORMAT = 4;
 
 /** The three lists a library keeps: top-level items, annotations and attachments. */
 export type Kind = "papers" | "highlights" | "files";
@@ -431,12 +433,23 @@ export class ZoteroCache {
       // Unreadable (storage off, say): fill from Zotero as if new.
     }
     for (const record of records) {
+      const splitNames = record.format === SPLIT_NAMES_FORMAT;
+      if (splitNames) {
+        // Papers that came from the app are fetched again, as no version matches -1; all else stands,
+        // and the old copy is searched meanwhile. zotero.org's names are whole.
+        const { app, records: papers } = record.papers;
+        for (const [key, paper] of papers) if (!paper.web && app.has(key)) app.set(key, -1);
+        record.appVersion = null;
+        record.format = CACHE_FORMAT;
+      }
       if (record.format !== CACHE_FORMAT) {
         // Refilled in the current format if still wanted; dropped either way.
         await this.store.remove(record.id).catch(() => {});
         continue;
       }
       const lib = await this.open(record);
+      // The next save must take the papers' versions along with the new format.
+      if (splitNames) lib.unsaved.add("papers");
       if (generation !== this.generation) return;
       this.libraries.set(record.id, lib);
     }
@@ -991,16 +1004,25 @@ function dateOf(record: unknown): string | undefined {
   return (record as { dateModified?: string } | undefined)?.dateModified;
 }
 
+/**
+ * A name as typed in Zotero. The app splits "van Dijk" into "Dijk" and the particle "van"
+ * (Zotero.Utilities.Item.parseParticles); zotero.org sends it whole.
+ */
+function wholeName(n: CslName): CslName {
+  const particle = n["non-dropping-particle"] ?? "";
+  // "d'" and "al-" join the name directly.
+  const family = particle + (!particle || /[-'’ʻ\s]$/.test(particle) ? "" : " ") + (n.family ?? "");
+  const given = [n.given, n["dropping-particle"], n.suffix].filter(Boolean).join(" ");
+  const out: CslName = {};
+  if (family) out.family = family;
+  if (given) out.given = given;
+  if (n.literal) out.literal = n.literal;
+  return out;
+}
+
 /** The CSL fields the picker shows, matches and puts in link text; a fraction of the whole. */
 export function compactCsl(csl: CslItem): CslItem {
-  const names = (list?: CslName[]) =>
-    list?.map((n) => {
-      const out: CslName = {};
-      if (n.family) out.family = n.family;
-      if (n.given) out.given = n.given;
-      if (n.literal) out.literal = n.literal;
-      return out;
-    });
+  const names = (list?: CslName[]) => list?.map(wholeName);
   const out: CslItem = { id: csl.id };
   if (csl.title) out.title = csl.title;
   const author = names(csl.author);

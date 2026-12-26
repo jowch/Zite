@@ -7,6 +7,8 @@
 export interface Creator {
   family: string;
   given: string;
+  /** Split off the surname, as the app does: "van Dijk" is family "Dijk" */
+  "non-dropping-particle"?: string;
 }
 
 export interface FixtureItem {
@@ -93,6 +95,16 @@ export const PAPERS: Paper[] = [
     volume: "227",
     page: "680-685",
     doi: "10.1038/227680a0",
+  },
+  {
+    key: "VANDIJK8",
+    authors: [{ family: "Dijk", given: "David", "non-dropping-particle": "van" }, { family: "Sharma", given: "Roshan" }],
+    title: "Recovering Gene Interactions from Single-Cell Data Using Data Diffusion",
+    journal: "Cell",
+    year: 2018,
+    volume: "174",
+    page: "716-729",
+    doi: "10.1016/j.cell.2018.05.061",
   },
 ];
 
