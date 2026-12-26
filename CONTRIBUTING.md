@@ -12,6 +12,7 @@ npm run dev       # rebuilds dist/ on change
 npm test          # unit tests
 npm run test:e2e  # end-to-end tests in Obsidian (see below)
 npm run lint      # Obsidian's ESLint rules (eslint-plugin-obsidianmd), the plugin its review uses
+npm run lint:scan # The older version of those rules that the directory review runs; warnings fail too
 npm run lint:css  # Obsidian's Stylelint config for styles.css (stylelint-config-obsidianmd); warnings fail too
 ```
 
