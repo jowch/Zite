@@ -7,6 +7,6 @@ import { configFor } from "./eslint.config.mjs";
 // If a scan ever warns about something this passes, look for the version that matches it.
 export default [
   ...configFor(scan),
-  // Zite needs the two deprecated calls the scan warns about; `npm run lint` lists them.
-  { files: ["**/*.ts"], rules: { "@typescript-eslint/no-deprecated": "off" } },
+  // The scan also warns about a deprecated call in each of these, which Zite needs; `npm run lint` lists them.
+  { files: ["src/clipboard.ts", "src/render.ts"], rules: { "@typescript-eslint/no-deprecated": "off" } },
 ];
