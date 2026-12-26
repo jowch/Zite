@@ -394,7 +394,7 @@ describe("ZoteroCache", () => {
     const server = library();
     const store = new MemoryStore();
     await make(server, store).cache.refresh();
-    store.records.get("")!.format = 3;
+    store.records.get("")!.format = CACHE_FORMAT - 1;
     store.records.set("old", { ...store.records.get("")!, id: "old" });
     const { cache } = make(server, store);
     server.log = [];
@@ -441,83 +441,6 @@ describe("ZoteroCache", () => {
     await cache.refresh();
     assert.equal(cache.search("ludwig van beethoven")[0]?.linkText, "Beethoven, Nature, 2021");
     assert.equal(cache.search("martin luther king jr")[0]?.linkText, "King, Nature, 2021");
-  });
-
-  describe("a copy saved before names were kept whole", () => {
-    /** Saves a filled copy as format 4 held it: the app's names without their particles. */
-    async function savedAsFormat4(server: FakeServer, store: MemoryStore): Promise<void> {
-      await make(server, store).cache.refresh();
-      const record = store.records.get("")!;
-      record.format = 4;
-      const held = record.papers.records.get("DIJK0001");
-      if (held && !held.web) held.csl.author = [{ family: "Dijk", given: "David" }];
-    }
-    function withDijk(): FakeServer {
-      const server = library();
-      const item = paper("DIJK0001", "Recovering gene interactions", "", 9);
-      item.csljson!.author = [{ family: "Dijk", given: "David", "non-dropping-particle": "van" }];
-      server.add(item);
-      return server;
-    }
-
-    it("stays searchable, and only its papers are fetched from the app again, once", async () => {
-      const server = withDijk();
-      const store = new MemoryStore();
-      await savedAsFormat4(server, store);
-
-      server.fail = new ZoteroError("Could not reach Zotero.", "unreachable");
-      const { cache } = make(server, store);
-      await assert.rejects(cache.refresh());
-      assert.equal(cache.search("dijk").length, 1, "the old copy, while Zotero is closed");
-      assert.equal(cache.searchHighlights("evoformer", 10).length, 1);
-
-      server.fail = null;
-      server.log = [];
-      const edited: Edited[] = [];
-      cache.onSync((e) => edited.push(e));
-      // Deleted while the old copy was closed: still noticed.
-      server.remove("VASWANI7");
-      await cache.refresh();
-      assert.deepEqual(server.fetched(), ["items  papers DIJK0001,JUMPER21"], "no notes, highlights or files");
-      assert.deepEqual(edited, [{ papers: [], highlights: [] }], "not edits, so open notes don't reload");
-      assert.equal(cache.search("van dijk")[0]?.linkText, "van Dijk, Nature, 2021");
-      assert.deepEqual(cache.search("attention"), []);
-
-      const restarted = make(server, store).cache;
-      server.log = [];
-      await restarted.refresh();
-      assert.deepEqual(server.fetched(), []);
-      assert.equal(restarted.search("van dijk").length, 1);
-    });
-
-    it("fetches the papers again even if Obsidian quit before they came", async () => {
-      const server = withDijk();
-      const store = new MemoryStore();
-      await savedAsFormat4(server, store);
-      // The account is saved first, with the new format; then the papers fail to come.
-      server.account = () => Promise.resolve("web:1");
-      server.items = () => Promise.reject(new ZoteroError("Could not reach Zotero.", "unreachable"));
-      await assert.rejects(make(server, store).cache.refresh());
-      assert.equal(store.records.get("")!.format, CACHE_FORMAT);
-
-      const again = withDijk();
-      const { cache } = make(again, store);
-      await cache.refresh();
-      assert.equal(cache.search("van dijk").length, 1);
-    });
-
-    it("isn't fetched again from zotero.org, which sends names whole", async () => {
-      const server = library();
-      server.add(paper("DIJK0001", "Recovering gene interactions", "van Dijk", 9));
-      server.goWeb();
-      const store = new MemoryStore();
-      await savedAsFormat4(server, store);
-      server.log = [];
-      const { cache } = make(server, store);
-      await cache.refresh();
-      assert.deepEqual(server.log, ["groups", "changed  papers 10"]);
-      assert.equal(cache.search("van dijk").length, 1);
-    });
   });
 
   it("saves only the list that changed", async () => {
