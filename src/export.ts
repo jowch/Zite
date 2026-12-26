@@ -63,7 +63,8 @@ function setLines(el: Element, lines: string[]): void {
 
 /**
  * In a list, Word takes each newline in code for a new item, even the last, so they become line breaks.
- * Neither Word nor a browser shows a single one at the end, and two show as a blank line, as the newlines did.
+ * Neither Word nor a browser shows a single one at the end. Two show as a blank line in a browser, as the
+ * newlines did, but not in Word.
  */
 function keepCodeInItems(root: HTMLElement): void {
   root.querySelectorAll("li pre > code").forEach((code) => setLines(code, code.textContent.split("\n")));
