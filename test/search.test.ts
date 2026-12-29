@@ -72,3 +72,83 @@ test("match ranges point into the original text, accents included", () => {
   assert.deepEqual(matchRanges("Cell cells", "cell"), [[0, 4], [5, 9]]);
   assert.deepEqual(matchRanges("anything", ""), []);
 });
+
+const withIds = toEntry(item("EEEEEEEE", { title: "One", DOI: "10.1101/2020.01.02.1234", PMID: "34265844", PMCID: "PMC8371605" }), null);
+const found = (query: string, ...entries: (typeof withIds)[]) => search(entries, query).map((e) => e.ref.key);
+
+test("a DOI, PMID or PMCID finds its paper however it is pasted", () => {
+  for (const query of [
+    "10.1101/2020.01.02.1234",
+    " doi:10.1101/2020.01.02.1234. ",
+    "https://doi.org/10.1101/2020.01.02.1234",
+    "www.doi.org/10.1101%2F2020.01.02.1234?utm_source=x#top",
+    "https://www.biorxiv.org/content/10.1101/2020.01.02.1234v2.full",
+    "https://www.biorxiv.org/content/10.1101/2020.01.02.1234.full.pdf",
+    "https://example.org/doi/10.1101/2020.01.02.1234/full",
+    "https://example.org/content/pdf/10.1101/2020.01.02.1234.pdf",
+    "A 50% rise. https://doi.org/10.1101%2F2020.01.02.1234",
+    "10.1101/2020.01.02.12345 and 10.1101/2020.01.02.1234",
+    "https://journals.example.org/article?id=10.1101/2020.01.02.1234&type=printable",
+    "[10.1101/2020.01.02.1234](https://doi.org/10.1101/2020.01.02.1234)",
+    "Lee A. One. bioRxiv (2020). https://doi.org/10.1101/2020.01.02.1234. PMID: 1; PMCID: PMC2.",
+    "10.9999/other;PMID:34265844",
+    "34265844",
+    "34265844.",
+    "PMID: 34265844",
+    "pmid 34265844",
+    "https://pubmed.ncbi.nlm.nih.gov/34265844/",
+    "https://www.ncbi.nlm.nih.gov/pubmed/34265844",
+    "PMC8371605",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8371605/figure/F1/",
+    "PMCID: PMC8371605",
+    "PMCID:8371605",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC8371605/",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8371605/?report=reader",
+  ]) {
+    assert.deepEqual(found(query, withIds), ["EEEEEEEE"], query);
+  }
+});
+
+test("an ID matches whole, never as part of another paper's", () => {
+  for (const query of [
+    "10.1101/2020.01.02.123",
+    "10.1101/2020.01.02.12345",
+    "10.1101/2020.01.02.1234.5",
+    "10.1101/2020.01.02.1234-5",
+    "10.1101/2020.01.02.1234v2a",
+    "10.1101/2020.01.02.1234/chapter-3",
+    "3426584",
+    "PMID: 342658441",
+    "PMC83716051",
+  ]) {
+    assert.deepEqual(found(query, withIds), [], query);
+  }
+});
+
+test("a bare number of up to four digits is a year, not a PMID", () => {
+  const old = toEntry(item("KKKKKKKK", { title: "Five", PMID: "2019" }), null);
+  assert.deepEqual(found("2019", old), []);
+  assert.deepEqual(found("PMID: 2019", old), ["KKKKKKKK"]);
+});
+
+test("DOIs keep their odd characters, and may be saved as a link", () => {
+  const DOI = "10.1002/(SICI)1521-3773(19980420)37:7<988::AID-ANIE988>3.0.CO;2-#";
+  for (const saved of [DOI, `doi:${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}?utm_source=x`]) {
+    const old = toEntry(item("FFFFFFFF", { title: "Two", DOI: saved }), null);
+    for (const query of [DOI, `doi:${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}`]) assert.deepEqual(found(query, old), ["FFFFFFFF"], query);
+  }
+});
+
+test("a DOI is found when saved untidily, or when it looks like a PubMed link", () => {
+  const tidy: [string, string][] = [["10.1088/abc., ", "10.1088/abc"], ["10.1088/abc/", "10.1088/abc"], ["10.1088/abc%2Fd", "10.1088/abc/d"], ["10.1093/pubmed/24.1.2", "10.1093/pubmed/24.1.2"]];
+  for (const [DOI, query] of tidy) assert.deepEqual(found(query, toEntry(item("HHHHHHHH", { title: "Three", DOI }), null)), ["HHHHHHHH"], DOI);
+});
+
+test("a DOI cut off after its prefix matches nothing", () => {
+  assert.deepEqual(found("10.1002/(SICI)1521", toEntry(item("JJJJJJJJ", { title: "Four", DOI: "10.1002/ xyz" }), null)), []);
+});
+
+test("a paper found by its ID comes before papers with that number in their text", () => {
+  const inTitle = toEntry(item("GGGGGGGG", { title: "Sample 34265844" }), null, "2026-01-01T00:00:00Z");
+  assert.deepEqual(found("34265844", inTitle, withIds), ["EEEEEEEE", "GGGGGGGG"]);
+});

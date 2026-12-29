@@ -1,6 +1,6 @@
 /** In-memory matching for the citation picker. Pure: no Obsidian or DOM APIs, so it runs in tests. */
 import type { ItemRef } from "./citations.ts";
-import { type ZoteroItem, linkText, year } from "./csl.ts";
+import { type CslItem, type ZoteroItem, bareDoi, decoded, linkText, year } from "./csl.ts";
 import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 
 export interface PickerEntry {
@@ -17,6 +17,8 @@ export interface PickerEntry {
   linkText: string;
   /** Folded words of title, authors, editors, journal and year, padded with spaces */
   haystack: string;
+  /** DOI, PMID and PMCID, as idText() writes them */
+  ids: string[];
   /** ISO time from Zotero, used to break ties so recently edited items come first */
   dateModified: string;
 }
@@ -66,20 +68,61 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
     meta,
     linkText: linkText(csl),
     haystack: ` ${fold(fields.join(" "))} `,
+    ids: itemIds(csl),
     dateModified,
   };
+}
+
+/**
+ * Text as IDs are looked for in it: lowercase (DOIs ignore case), web addresses decoded, and
+ * PMIDs and PMCIDs with their usual labels and links written "pmid:13054692" and "pmc3084092".
+ */
+export function idText(text: string): string {
+  return text
+    .trim()
+    .replace(/(?:%[\da-f]{2})+/gi, (codes) => decoded(codes))
+    .toLowerCase()
+    .replace(/\bpmc(?:id:?\s*(?:pmc)?)?(?=\d)/g, "pmc")
+    .replace(/(?:\bpmid:?\s*|\bpubmed\.ncbi\.nlm\.nih\.gov\/|\bnih\.gov\/pubmed\/)(?=\d)/g, "pmid:")
+    // A bare number is a PMID only from five digits up: shorter ones are years.
+    .replace(/^(?=\d{5,8}[.,;]?$)/, "pmid:");
+}
+
+/** An item's DOI, PMID and PMCID, as idText() writes them. */
+function itemIds(csl: CslItem): string[] {
+  const doi = /10\.\d{4}[\d.]*\/\S*[^\s.,;/]/.exec(idText(bareDoi(csl)))?.[0];
+  const pmid = /\d+/.exec(csl.PMID ?? "")?.[0];
+  const pmcid = /\d+/.exec(csl.PMCID ?? "")?.[0];
+  return [doi, pmid && `pmid:${pmid}`, pmcid && `pmc${pmcid}`].filter((id) => !!id) as string[];
+}
+
+/** What may follow a DOI in pasted text: a preprint's version, then a publisher's page name or the DOI's end. */
+const AFTER_DOI = /^(?:v\d+)?(?:[./](?:full|fulltext|abs|abstract|meta|e?pdf|html?)\b|[./]?(?:[^\w./-]|$))/;
+
+/**
+ * Whether text (from idText()) holds one of the entry's IDs whole: "10.1038/nature1234" isn't in
+ * "10.1038/nature12345", nor a book's DOI in its chapter's.
+ */
+export function hasId(entry: PickerEntry, text: string): boolean {
+  return entry.ids.some((id) => text.split(id).slice(1).some((after) => (id.startsWith("10.") ? AFTER_DOI : /^(?!\d)/).test(after)));
 }
 
 /**
  * Returns entries that contain every word of the query, in any order and any field.
  * A word that is a whole word of the item scores 2, one that starts a word scores 1, and one inside
  * a word scores 0, so "li" finds Li before "cell line". Ties go to the most recently modified item.
+ * Entries with a DOI, PMID or PMCID in the query come before all of these.
  */
 export function search(entries: Iterable<PickerEntry>, query: string, limit = 50): PickerEntry[] {
   const words = tokens(query);
   if (!words.length) return [];
+  const pasted = idText(query);
   const hits: { entry: PickerEntry; score: number }[] = [];
   outer: for (const entry of entries) {
+    if (hasId(entry, pasted)) {
+      hits.push({ entry, score: 2 * words.length + 1 });
+      continue;
+    }
     let score = 0;
     for (const w of words) {
       if (entry.haystack.includes(` ${w} `)) score += 2;
