@@ -98,6 +98,7 @@ test("a DOI, PMID or PMCID finds its paper however it is pasted", () => {
     "https://pubmed.ncbi.nlm.nih.gov/34265844/",
     "https://www.ncbi.nlm.nih.gov/pubmed/34265844",
     "PMC8371605",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8371605/figure/F1/",
     "PMCID: PMC8371605",
     "PMCID:8371605",
     "https://pmc.ncbi.nlm.nih.gov/articles/PMC8371605/",
@@ -130,6 +131,11 @@ test("DOIs keep their odd characters, and may be saved as a link", () => {
     const old = toEntry(item("FFFFFFFF", { title: "Two", DOI: saved }), null);
     for (const query of [DOI, `doi:${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}`]) assert.deepEqual(found(query, old), ["FFFFFFFF"], query);
   }
+});
+
+test("a DOI is found when saved untidily, or when it looks like a PubMed link", () => {
+  const tidy: [string, string][] = [["10.1088/abc., ", "10.1088/abc"], ["10.1088/abc%2Fd", "10.1088/abc/d"], ["10.1093/pubmed/24.1.2", "10.1093/pubmed/24.1.2"]];
+  for (const [DOI, query] of tidy) assert.deepEqual(found(query, toEntry(item("HHHHHHHH", { title: "Three", DOI }), null)), ["HHHHHHHH"], DOI);
 });
 
 test("a paper found by its ID comes before papers with that number in their text", () => {

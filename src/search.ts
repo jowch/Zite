@@ -83,28 +83,28 @@ export function idText(text: string): string {
     .replace(/(?:%[\da-f]{2})+/gi, (codes) => decoded(codes))
     .toLowerCase()
     .replace(/\bpmc(?:id:?\s*(?:pmc)?)?(?=\d)/g, "pmc")
-    .replace(/(?:\bpmid:?\s*|\bpubmed(?:\.ncbi\.nlm\.nih\.gov)?\/)(?=\d)/g, "pmid:")
+    .replace(/(?:\bpmid:?\s*|\bpubmed\.ncbi\.nlm\.nih\.gov\/|\bnih\.gov\/pubmed\/)(?=\d)/g, "pmid:")
     // A bare number is a PMID only from five digits up: shorter ones are years.
     .replace(/^(?=\d{5,8}$)/, "pmid:");
 }
 
 /** An item's DOI, PMID and PMCID, as idText() writes them. */
 function itemIds(csl: CslItem): string[] {
-  const doi = /10\.\d{4}\S+/.exec(bareDoi(csl).toLowerCase())?.[0];
+  const doi = /10\.\d{4}\S*[^\s.,;]/.exec(idText(bareDoi(csl)))?.[0];
   const pmid = /\d+/.exec(csl.PMID ?? "")?.[0];
   const pmcid = /\d+/.exec(csl.PMCID ?? "")?.[0];
   return [doi, pmid && `pmid:${pmid}`, pmcid && `pmc${pmcid}`].filter((id) => !!id) as string[];
 }
 
-/** What may follow an ID in pasted text: a preprint's version, then a publisher's page name or the ID's end. */
-const AFTER_ID = /^(?:v\d+)?(?:[./](?:full|abstract|e?pdf|html?)\b|[./]?(?:[^\w./-]|$))/;
+/** What may follow a DOI in pasted text: a preprint's version, then a publisher's page name or the DOI's end. */
+const AFTER_DOI = /^(?:v\d+)?(?:[./](?:full|fulltext|abs|abstract|meta|e?pdf|html?)\b|[./]?(?:[^\w./-]|$))/;
 
 /**
  * Whether text (from idText()) holds one of the entry's IDs whole: "10.1038/nature1234" isn't in
  * "10.1038/nature12345", nor a book's DOI in its chapter's.
  */
 export function hasId(entry: PickerEntry, text: string): boolean {
-  return entry.ids.some((id) => text.split(id).slice(1).some((after) => AFTER_ID.test(after)));
+  return entry.ids.some((id) => text.split(id).slice(1).some((after) => (id.startsWith("10.") ? AFTER_DOI : /^(?!\d)/).test(after)));
 }
 
 /**

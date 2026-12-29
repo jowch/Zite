@@ -8,7 +8,7 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ### Added
 
-- Paste a DOI, PMID or PMCID into **Cite** to find that paper in your Zotero library: the ID alone, with its label (`doi:10.1038/171737a0`, `PMID: 13054692`), in a doi.org, PubMed or PubMed Central link, in a publisher's link that includes the DOI, or inside a whole pasted reference. In the highlight search, it lists that paper's highlights. ([#77])
+- Paste a DOI, PMID or PMCID into **Cite** to find that paper in your Zotero library: the ID alone, with its label (`doi:10.1038/171737a0`, `PMID: 13054692`), in a doi.org, PubMed or PubMed Central link, in many publishers' links that include the DOI, or inside a whole pasted reference. In the highlight search, it lists that paper's highlights. ([#77])
 
 ### Fixed
 
