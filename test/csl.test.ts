@@ -126,6 +126,7 @@ test("an identifier reads the same however it is pasted", () => {
       "DOI: 10.1038/s41586-021-03819-2",
       "https://doi.org/10.1038/s41586-021-03819-2",
       "http://dx.doi.org/10.1038%2Fs41586-021-03819-2?utm_source=x#top",
+      "doi.org/10.1038%2Fs41586-021-03819-2?utm_source=x",
     ],
     "10.1002/(sici)1521-3773(19980420)37:7<988::aid-anie988>3.0.co;2-#": ["10.1002/(SICI)1521-3773(19980420)37:7<988::AID-ANIE988>3.0.CO;2-#"],
     "pmid:34265844": ["34265844", "PMID: 34265844", "pmid 34265844", "https://pubmed.ncbi.nlm.nih.gov/34265844/", "https://www.ncbi.nlm.nih.gov/pubmed/34265844"],
