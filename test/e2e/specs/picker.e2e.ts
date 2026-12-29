@@ -1,7 +1,7 @@
 import { browser } from "@wdio/globals";
 import { obsidianPage } from "wdio-obsidian-service";
 import { fakeZotero } from "../fake-zotero.ts";
-import { VIEW, citations, resetAll, setMode } from "../helpers.ts";
+import { VIEW, citations, notices, resetAll, setMode } from "../helpers.ts";
 
 /** Opens Draft.md with the cursor at the end of its text, then runs a Zite command there. */
 async function pickerIn(command: string): Promise<void> {
@@ -30,13 +30,20 @@ describe("Citation picker", function () {
     await browser.keys("Escape");
   });
 
+  /** Adds the first result, then writes the citation. */
+  async function citeFirst(): Promise<void> {
+    await browser.keys("Enter");
+    await browser.waitUntil(async () => (await suggestions())[0] === "Insert citation (1 paper)");
+    await browser.keys("Enter");
+  }
+
   it("finds an item by title words and inserts its citation link", async function () {
     await pickerIn("insert-citation");
     await browser.keys("alphafold protein");
     await browser.waitUntil(async () => (await suggestions()).length > 0, { timeoutMsg: "no suggestions" });
     const [first] = await suggestions();
     expect(first).toContain("Highly accurate protein structure prediction with AlphaFold");
-    await browser.keys("Enter");
+    await citeFirst();
     await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
     expect(await noteText()).toMatch(/\[[^\]]*Jumper[^\]]*\]\(zotero:\/\/select\/library\/items\/JUMPER21\)/);
     // Live preview shows the link's source while the cursor touches it; move away to see it drawn.
@@ -49,7 +56,7 @@ describe("Citation picker", function () {
     await browser.keys("van dijk");
     await browser.waitUntil(async () => (await suggestions()).length > 0, { timeoutMsg: "no suggestions" });
     expect((await suggestions())[0]).toContain("van Dijk, Sharma · Cell · 2018");
-    await browser.keys("Enter");
+    await citeFirst();
     await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
     expect(await noteText()).toContain("[van Dijk, Cell, 2018](zotero://select/library/items/VANDIJK8)");
   });
@@ -62,7 +69,7 @@ describe("Citation picker", function () {
       expect((await suggestions())[0]).toContain("Molecular Structure of Nucleic Acids");
       expect(await $$(".suggestion-item .suggestion-highlight")).toHaveLength(0);
     }
-    await browser.keys("Enter");
+    await citeFirst();
     await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
     expect(await noteText()).toContain("(zotero://select/library/items/WATSON53)");
   });
@@ -72,7 +79,7 @@ describe("Citation picker", function () {
     await browser.keys("attention vaswani");
     await browser.waitUntil(async () => (await suggestions()).length > 0, { timeoutMsg: "no suggestions" });
     expect((await suggestions())[0]).toContain("Lab group");
-    await browser.keys("Enter");
+    await citeFirst();
     await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
     expect(await noteText()).toContain("(zotero://select/groups/4711/items/VASWANI7)");
   });
@@ -82,7 +89,7 @@ describe("Citation picker", function () {
     await browser.keys("evoformer");
     await browser.waitUntil(async () => (await suggestions()).length > 0, { timeoutMsg: "no highlight suggestions" });
     expect((await suggestions())[0]).toContain("the Evoformer block exchanges information");
-    await browser.keys("Enter");
+    await citeFirst();
     await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
     expect(await noteText()).toContain("(zotero://select/library/items/JUMPER21?annotation=HLFOLD02)");
     // Searched here, from the cache: Zotero was never asked to search.
@@ -103,5 +110,144 @@ describe("Citation picker", function () {
     await $(".prompt-input").waitForDisplayed({ reverse: true });
     expect(await noteText()).toBe("Nothing cited here yet.\n");
     expect(await $$(`${VIEW.live} .zite-cite`)).toHaveLength(0);
+  });
+
+  describe("with several papers", function () {
+    const WATSON = "[Watson, Nature, 1953, p. 4](zotero://select/library/items/WATSON53)";
+    const SHANNON = "[my \\[own\\] words](zotero://select/library/items/SHANNON4)";
+    const HIGHLIGHT = "[Jumper, Nature, 2021](zotero://select/library/items/JUMPER21?annotation=HLFOLD02)";
+    const NOTE = `Models learn structure ${WATSON} ${SHANNON} ${HIGHLIGHT}, as shown.\n`;
+
+    /** Opens Cite in a note with this text, with the cursor at the offset */
+    async function citeAt(text: string, offset: number): Promise<void> {
+      await obsidianPage.write("Several.md", text);
+      await obsidianPage.openFile("Several.md");
+      await setMode("live");
+      await browser.waitUntil(async () => (await noteText()) === text);
+      await reopenAt(offset);
+    }
+
+    async function reopenAt(offset: number): Promise<void> {
+      await browser.executeObsidian(({ app, obsidian }, offset) => {
+        const editor = app.workspace.getActiveViewOfType(obsidian.MarkdownView)!.editor;
+        editor.focus();
+        editor.setCursor(editor.offsetToPos(offset));
+      }, offset);
+      await browser.executeObsidianCommand("zite:insert-citation");
+      await $(".prompt-input").waitForDisplayed();
+    }
+
+    /** The chips' text, with a * on the picked one */
+    const chips = () =>
+      browser.execute(() =>
+        [...document.querySelectorAll(".zite-chip")].map((el) => (el.textContent ?? "") + (el.classList.contains("is-picked") ? "*" : "")),
+      );
+
+    async function search(query: string): Promise<void> {
+      await $(".prompt-input").setValue(query);
+      await browser.waitUntil(async () => (await $$(".suggestion-item .zite-suggestion-title").length) > 0, { timeoutMsg: `nothing for ${query}` });
+    }
+
+    const closed = () => $(".prompt-input").waitForDisplayed({ reverse: true });
+
+    it("adds papers with Enter or a click, and Enter in the empty search cites them as one", async function () {
+      await citeAt("DNA.\n", 3);
+      await search("molecular structure watson");
+      await browser.keys("Enter");
+      await browser.waitUntil(async () => (await chips()).length === 1);
+      expect(await $(".prompt-input").getValue()).toBe("");
+      expect(await suggestions()).toEqual(["Insert citation (1 paper)"]);
+      await search("shannon communication");
+      await $(".suggestion-item:first-child").click();
+      await browser.waitUntil(async () => (await chips()).length === 2);
+      await browser.keys("Tab");
+      await search("evoformer");
+      await browser.keys("Enter");
+      await browser.waitUntil(async () => (await chips()).length === 3);
+      // Already in the citation: marked, and not added twice.
+      await search("evoformer");
+      expect(await $$(".zite-suggestion-added")).toHaveLength(1);
+      await browser.keys("Enter");
+      await browser.waitUntil(async () => (await suggestions())[0] === "Insert citation (3 papers)");
+      expect(await noteText()).toBe("DNA.\n");
+      await browser.keys("Enter");
+      await closed();
+      expect(await noteText()).toBe(
+        "DNA [Watson, Nature, 1953](zotero://select/library/items/WATSON53)" +
+          " [Shannon, Bell System Technical Journal, 1948](zotero://select/library/items/SHANNON4)" +
+          ` ${HIGHLIGHT}.\n`,
+      );
+    });
+
+    it("opens on the citation the cursor is in or next to, and keeps what it doesn't change", async function () {
+      await citeAt(NOTE, NOTE.indexOf(WATSON) + 5);
+      expect(await chips()).toEqual(["Watson, Nature, 1953, p. 4", "my [own] words", "Jumper, Nature, 2021p. 585"]);
+      await browser.keys("Enter");
+      await closed();
+      expect(await noteText()).toBe(NOTE);
+
+      // Moves the highlight one to the left, then removes the paper after it.
+      await reopenAt(NOTE.indexOf(", as"));
+      await browser.keys("ArrowLeft");
+      await browser.keys(["Shift", "ArrowLeft"]);
+      expect(await chips()).toEqual(["Watson, Nature, 1953, p. 4", "Jumper, Nature, 2021p. 585*", "my [own] words"]);
+      await browser.keys("ArrowRight");
+      await browser.keys("Backspace");
+      await browser.keys("Enter");
+      await closed();
+      expect(await noteText()).toBe(`Models learn structure ${WATSON} ${HIGHLIGHT}, as shown.\n`);
+      await browser.executeObsidian(({ app, obsidian }) => app.workspace.getActiveViewOfType(obsidian.MarkdownView)!.editor.undo());
+      expect(await noteText()).toBe(NOTE);
+
+      await reopenAt(3);
+      expect(await chips()).toEqual([]);
+    });
+
+    it("moves a chip by dragging it, and removes one with its button", async function () {
+      await citeAt(NOTE, NOTE.indexOf(WATSON));
+      const chip = (n: number) => $(`.zite-chip:nth-child(${n})`);
+      const at = async (n: number) => {
+        const [{ x, y }, { width, height }] = [await chip(n).getLocation(), await chip(n).getSize()];
+        return { x: Math.round(x + width / 4), y: Math.round(y + height / 2) };
+      };
+      const [from, to] = [await at(3), await at(1)];
+      await browser.action("pointer").move(from).down().move({ ...to, duration: 100 }).up().perform();
+      expect(await chips()).toEqual(["Jumper, Nature, 2021p. 585*", "Watson, Nature, 1953, p. 4", "my [own] words"]);
+      await chip(2).$(".zite-chip-remove").click();
+      expect(await chips()).toHaveLength(2);
+      await browser.keys("Enter");
+      await closed();
+      expect(await noteText()).toBe(`Models learn structure ${HIGHLIGHT} ${SHANNON}, as shown.\n`);
+    });
+
+    it("drops the changes on Escape", async function () {
+      await citeAt(NOTE, NOTE.indexOf(WATSON));
+      await browser.keys("Backspace");
+      await browser.keys("Backspace");
+      expect(await chips()).toHaveLength(2);
+      await browser.keys("Escape");
+      await closed();
+      expect(await noteText()).toBe(NOTE);
+    });
+
+    it("takes the citation out when every paper is removed", async function () {
+      await citeAt(NOTE, NOTE.indexOf(WATSON));
+      for (let i = 0; i < 4; i++) await browser.keys("Backspace");
+      expect(await suggestions()).toEqual(["Remove this citation"]);
+      await browser.keys("Enter");
+      await closed();
+      expect(await noteText()).toBe("Models learn structure, as shown.\n");
+    });
+
+    it("leaves a citation alone that changed while the picker was open", async function () {
+      await citeAt(NOTE, NOTE.indexOf(WATSON));
+      await browser.keys("Backspace");
+      await browser.keys("Backspace");
+      await browser.executeObsidian(({ app, obsidian }) => app.workspace.getActiveViewOfType(obsidian.MarkdownView)!.editor.replaceRange("New. ", { line: 0, ch: 0 }));
+      await browser.keys("Enter");
+      await closed();
+      expect(await noteText()).toBe(`New. ${NOTE}`);
+      expect(await notices()).toContain("The note changed while you were citing");
+    });
   });
 });

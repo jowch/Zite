@@ -15,7 +15,7 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 <p align="center">
   <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png" alt="Typing &quot;attention&quot; in the Cite picker lists matching Zotero items">
   <br>
-  <em>Type a few words to find a paper in Zotero, then press Enter to cite it.</em>
+  <em>Type a few words to find a paper in Zotero, press Enter to add it, and Enter again to cite it.</em>
 </p>
 
 ### Hover for the reference
@@ -37,6 +37,7 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 ## Features
 
 - **Cite as you type.** Search every Zotero library you have, personal and group, by any words from the title, authors, journal and year, such as `vaswani attention 2017`, or paste a DOI, PMID or PMCID to find that paper in your library. Run **Cite** from the command palette, or type `/cite` with the Slash commands core plugin on.
+- **Cite several papers together, and change a citation later.** Each paper you pick becomes a chip: drag to reorder, × to remove, and Enter in the empty search writes the citation. Run **Cite** with the cursor in or next to a citation to get its papers back as chips.
 - **Cite a highlight.** Search the text and comments of your PDF highlights and cite the paper with a link to that highlight. Hovering shows the quote (or, for an image annotation, the picture once Zotero has drawn it), and clicking opens the PDF in Zotero at that spot.
 - **References and a bibliography** in reading view and live preview: numbered in brackets, parentheses or superscript, or in any citation style's own form, such as Nature, APA or IEEE. Any style from [zotero.org/styles](https://www.zotero.org/styles) should work; Zotero downloads it when it's needed.
 - **Copy with citations** into Google Docs or Word. Choose Zotero → Refresh in the document and the citations become live Zotero citations in your document's style. Tested on macOS; see [Limitations](#limitations).
@@ -71,7 +72,7 @@ If you sync your library with zotero.org, Zite can read it through Zotero's web 
 
 | Command | What it does |
 | --- | --- |
-| **Cite (insert citation)** | Search your libraries and insert a citation at the cursor. Press Tab in the picker to search highlights instead. |
+| **Cite (insert citation)** | Search your libraries and insert a citation of one or more papers at the cursor, or change the citation the cursor is in or next to. Press Tab in the picker to search highlights instead. |
 | **Cite highlight (insert citation of a Zotero annotation)** | Search your PDF highlights, notes and image annotations, and cite one. |
 | **Copy with citations** | Copy the note for Google Docs or Word, with live Zotero citations. Then choose Zotero → Refresh in the document. The copy has no bibliography; add one with Zotero → Add/Edit Bibliography if the document doesn't have one. |
 | **Export to Word (.docx)** | Save the note as a Word document next to it, with live Zotero citations and a bibliography. Open it in Word on a computer, then choose Zotero → Refresh. On iPhone and iPad, and on Android with Obsidian 1.16 or later, the share sheet opens instead, so you can save or send the file. An earlier export is kept, not replaced. Images, PDFs, audio, video and web pages are left out. |

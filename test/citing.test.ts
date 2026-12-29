@@ -1,0 +1,63 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { type CitedLink, citationAt, citationChange, newLink, sameTarget } from "../src/citing.ts";
+
+const A = "[Lee, 2019, p. 12](zotero://select/library/items/UJJS8NPL)";
+const B = "[my \\[own\\] words](zotero://select/groups/4473385/items/ABCD1234?annotation=HLFOLD01)";
+const C = "[Kim, 2020](zotero://select/library/items/L4XYR7PD)";
+const NEW = newLink({ groupId: null, key: "NEWPAPER" }, undefined, "Ng [x], 2021");
+
+/** The text after the citation at the offset gets the links that edit returns */
+function edited(text: string, offset: number, edit: (links: CitedLink[]) => CitedLink[]): string {
+  const open = citationAt(text, offset)!;
+  const change = citationChange(text, open, edit([...open.links]));
+  return change ? text.slice(0, change.from) + change.text + text.slice(change.to) : text;
+}
+
+test("citationAt finds the citation that a link written there would join", () => {
+  const text = `See ${A} ${B} , or\n${C}`;
+  const from = text.indexOf(A);
+  const to = text.indexOf(B) + B.length;
+  for (const offset of [from - 1, from, from + 3, from + 40, from + A.length, to, to + 1]) {
+    assert.equal(citationAt(text, offset)?.links.length, 2, `at ${offset}`);
+  }
+  assert.equal(citationAt(text, from - 2), null, "a word in between");
+  assert.equal(citationAt(text, to + 2), null, "a comma in between");
+  assert.equal(citationAt(text, text.indexOf(C) - 1), null, "a line break in between");
+  assert.equal(citationAt(text, text.length)?.links.length, 1);
+  assert.equal(citationAt("```\n" + A + "\n```", 10), null, "code");
+});
+
+test("citationAt says where among the links the cursor is", () => {
+  const text = `${A} ${B}`;
+  assert.deepEqual([0, 5, A.length, A.length + 1, A.length + 5, text.length].map((o) => citationAt(text, o)?.at), [0, 1, 1, 1, 2, 2]);
+});
+
+test("the links that stay keep their exact source", () => {
+  const text = `See ${A} ${B} ${C}, so.`;
+  assert.equal(edited(text, 6, (l) => l), text);
+  assert.equal(edited(text, 6, ([a, b, c]) => [c, a, b]), `See ${C} ${A} ${B}, so.`);
+  assert.equal(edited(text, 6, ([a, b]) => [a, b, NEW]), `See ${A} ${B} [Ng \\[x\\], 2021](zotero://select/library/items/NEWPAPER), so.`);
+});
+
+test("spacing between links is left alone when nothing changes", () => {
+  const text = `${A}${B}  ${C}`;
+  assert.equal(citationChange(text, citationAt(text, 0)!, citationAt(text, 0)!.links), null);
+});
+
+test("removing every link takes one space with it", () => {
+  const none = () => [];
+  assert.equal(edited(`One ${A}.`, 5, none), "One.");
+  assert.equal(edited(`One ${A} two`, 5, none), "One two");
+  assert.equal(edited(`${A} two`, 0, none), "two");
+  assert.equal(edited(`- ${A}\n- b`, 3, none), "- \n- b");
+  assert.equal(edited(`- ${A} two`, 3, none), "- two");
+  assert.equal(edited(A, 0, none), "");
+});
+
+test("a paper and its highlight are different targets", () => {
+  const item = { groupId: null, key: "UJJS8NPL" };
+  assert.ok(sameTarget(newLink(item, undefined, "a"), newLink(item, undefined, "b")));
+  assert.ok(!sameTarget(newLink(item, undefined, "a"), newLink(item, "HLFOLD01", "a")));
+  assert.ok(!sameTarget(newLink(item, undefined, "a"), newLink({ ...item, groupId: "1" }, undefined, "a")));
+});
