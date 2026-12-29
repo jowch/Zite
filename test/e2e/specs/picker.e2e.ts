@@ -54,6 +54,19 @@ describe("Citation picker", function () {
     expect(await noteText()).toContain("[van Dijk, Cell, 2018](zotero://select/library/items/VANDIJK8)");
   });
 
+  it("finds and highlights names typed without their accents and apostrophes", async function () {
+    await pickerIn("insert-citation");
+    for (const query of ["obrien mueller soerensen", "OBrien Muller Sorensen"]) {
+      await $(".prompt-input").setValue(query);
+      await browser.waitUntil(async () => (await suggestions()).length === 1, { timeoutMsg: `not one suggestion for ${query}` });
+      const highlighted = await browser.execute(() => [...document.querySelectorAll(".suggestion-item .suggestion-highlight")].map((el) => el.textContent));
+      expect(highlighted).toEqual(["O’Brien", "Müller", "Sørensen"]);
+    }
+    await browser.keys("Enter");
+    await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
+    expect(await noteText()).toContain("[O’Brien, Cell, 2012](zotero://select/library/items/OBRIEN12)");
+  });
+
   it("finds a paper by its DOI or PMID and cites it", async function () {
     await pickerIn("insert-citation");
     for (const id of ["PMID: 13054692", "https://doi.org/10.1038/171737A0"]) {
