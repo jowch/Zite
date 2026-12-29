@@ -6,6 +6,10 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- Paste a DOI, PMID or PMCID into **Cite** to find that paper in your Zotero library: the ID alone, with its label (`doi:10.1038/171737a0`, `PMID: 13054692`), or as a doi.org, PubMed or PubMed Central link. In the highlight search, it lists that paper's highlights. ([#77])
+
 ### Fixed
 
 - Searching for an author such as "van Dijk" or "de la Cruz" by the full surname now finds their papers when Zite reads from the Zotero app. New citation links, the search results and the short references shown while Zotero is closed use the full surname too, instead of "Dijk"; links already in your notes stay as they are. After this update, each device reads its saved copy of your library from Zotero again, once: seconds from the Zotero app, and up to a few minutes from zotero.org for a large library. Until that first read, search and the short references have nothing to show, so open Obsidian once with Zotero open or online after updating. ([#76])
@@ -187,3 +191,4 @@ These matter only if you installed a development build.
 [#73]: https://github.com/jowch/Zite/pull/73
 [#74]: https://github.com/jowch/Zite/pull/74
 [#76]: https://github.com/jowch/Zite/pull/76
+[#77]: https://github.com/jowch/Zite/pull/77

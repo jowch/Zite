@@ -72,3 +72,15 @@ test("match ranges point into the original text, accents included", () => {
   assert.deepEqual(matchRanges("Cell cells", "cell"), [[0, 4], [5, 9]]);
   assert.deepEqual(matchRanges("anything", ""), []);
 });
+
+test("a pasted DOI, PMID or PMCID finds its paper only, ahead of papers with the number in their text", () => {
+  const paper = toEntry(item("EEEEEEEE", { title: "One", DOI: "10.1038/nature1234", PMID: "34265844", PMCID: "PMC8371605" }), null);
+  const near = toEntry(item("FFFFFFFF", { title: "Two", DOI: "10.1038/nature12345", PMID: "342658441" }), null);
+  const inTitle = toEntry(item("GGGGGGGG", { title: "Sample 34265844" }), null, "2026-01-01T00:00:00Z");
+  const keys = (q: string) => search([inTitle, near, paper], q).map((e) => e.ref.key);
+  assert.deepEqual(keys("https://doi.org/10.1038/NATURE1234"), ["EEEEEEEE"]);
+  assert.deepEqual(keys("10.1038/nature123"), [], "part of a DOI could be another paper's");
+  assert.deepEqual(keys("PMC8371605"), ["EEEEEEEE"]);
+  assert.deepEqual(keys("doi:10.1/other PMID: 34265844; PMCID: PMC1"), ["EEEEEEEE"], "any one of several IDs will do");
+  assert.deepEqual(keys("34265844"), ["EEEEEEEE", "GGGGGGGG"]);
+});

@@ -267,7 +267,7 @@ describe("ZoteroCache", () => {
     assert.equal(saved.web, null);
     // Only the fields the picker uses are kept.
     assert.equal(saved.papers.records.get("JUMPER21")!.csl.abstract, undefined);
-    assert.equal(saved.papers.records.get("JUMPER21")!.csl.DOI, undefined);
+    assert.equal(saved.papers.records.get("JUMPER21")!.csl.DOI, "10.1/x");
     assert.deepEqual(saved.papers.records.get("JUMPER21")!.csl.issued, { "date-parts": [[2021]] });
     // The note's version is kept, so it isn't fetched again, but it's no paper.
     assert.equal(saved.papers.app.get("NOTE0001"), 5);
@@ -402,6 +402,28 @@ describe("ZoteroCache", () => {
     assert.equal(server.fetched().length, 4);
     assert.equal(store.records.get("")!.format, CACHE_FORMAT);
     assert.equal(store.records.has("old"), false);
+  });
+
+  it("finds papers and their highlights by DOI, PMID and PMCID, in their own fields or in Extra", async () => {
+    const server = library();
+    const byField = paper("PAPER008", "Fields", "");
+    Object.assign(byField.csljson!, { DOI: "10.1000/ABC", PMID: "34265844", PMCID: "PMC8371605" });
+    const byExtra = paper("PAPER009", "Extra", "");
+    delete byExtra.csljson!.DOI;
+    byExtra.csljson!.note = "A remark\nDOI: 10.1000/xyz\nPMID: 13054692\nPMCID: PMC3084092";
+    server.add(byField);
+    server.add(byExtra);
+    server.libraries.get("")![0].csljson!.DOI = "10.1000/lit"; // the paper with highlights
+    const store = new MemoryStore();
+    await make(server, store).cache.refresh();
+    // Read back from the saved copy too.
+    const { cache } = make(server, store);
+    await cache.refresh();
+    const found = (q: string) => cache.search(q).map((e) => e.ref.key);
+    for (const q of ["10.1000/abc", "34265844", "PMC8371605"]) assert.deepEqual(found(q), ["PAPER008"], q);
+    for (const q of ["10.1000/xyz", "PMID: 13054692", "PMC3084092"]) assert.deepEqual(found(q), ["PAPER009"], q);
+    const hits = cache.searchHighlights("https://doi.org/10.1000/lit", 10);
+    assert.deepEqual(hits.map((h) => h.annotation.ref.key), ["HL000002", "HL000001"], "all of the paper's, latest first");
   });
 
   it("finds an author by the full surname, which the app splits, and shows and links it whole", async () => {

@@ -1,6 +1,6 @@
 /** In-memory matching for the citation picker. Pure: no Obsidian or DOM APIs, so it runs in tests. */
 import type { ItemRef } from "./citations.ts";
-import { type ZoteroItem, linkText, year } from "./csl.ts";
+import { type ZoteroItem, identifiers, linkText, year } from "./csl.ts";
 import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 
 export interface PickerEntry {
@@ -17,6 +17,8 @@ export interface PickerEntry {
   linkText: string;
   /** Folded words of title, authors, editors, journal and year, padded with spaces */
   haystack: string;
+  /** DOI, PMID and PMCID, as identifiers() writes them */
+  ids: string[];
   /** ISO time from Zotero, used to break ties so recently edited items come first */
   dateModified: string;
 }
@@ -66,20 +68,32 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
     meta,
     linkText: linkText(csl),
     haystack: ` ${fold(fields.join(" "))} `,
+    ids: [csl.DOI, csl.PMID && `PMID:${csl.PMID}`, csl.PMCID && `PMCID:${csl.PMCID}`].flatMap((id) => identifiers(id ?? "")),
     dateModified,
   };
+}
+
+/** Whether the entry has one of these IDs, which identifiers() read from a query. */
+export function hasId(entry: PickerEntry, ids: string[]): boolean {
+  return ids.some((id) => entry.ids.includes(id));
 }
 
 /**
  * Returns entries that contain every word of the query, in any order and any field.
  * A word that is a whole word of the item scores 2, one that starts a word scores 1, and one inside
  * a word scores 0, so "li" finds Li before "cell line". Ties go to the most recently modified item.
+ * Entries with a DOI, PMID or PMCID in the query come before all of these.
  */
 export function search(entries: Iterable<PickerEntry>, query: string, limit = 50): PickerEntry[] {
   const words = tokens(query);
   if (!words.length) return [];
+  const ids = identifiers(query);
   const hits: { entry: PickerEntry; score: number }[] = [];
   outer: for (const entry of entries) {
+    if (hasId(entry, ids)) {
+      hits.push({ entry, score: 2 * words.length + 1 });
+      continue;
+    }
     let score = 0;
     for (const w of words) {
       if (entry.haystack.includes(` ${w} `)) score += 2;

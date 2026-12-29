@@ -42,6 +42,7 @@ interface Paper {
   volume?: string;
   page?: string;
   doi?: string;
+  pmid?: string;
   type?: string;
 }
 
@@ -56,6 +57,7 @@ export const PAPERS: Paper[] = [
     volume: "171",
     page: "737-738",
     doi: "10.1038/171737a0",
+    pmid: "13054692",
   },
   {
     key: "SHANNON4",
@@ -182,6 +184,7 @@ function cslFor(p: Paper): Record<string, unknown> {
     ...(p.volume ? { volume: p.volume } : {}),
     ...(p.page ? { page: p.page } : {}),
     ...(p.doi ? { DOI: p.doi } : {}),
+    ...(p.pmid ? { PMID: p.pmid } : {}),
   };
 }
 

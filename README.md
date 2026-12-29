@@ -36,7 +36,7 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 
 ## Features
 
-- **Cite as you type.** Search every Zotero library you have, personal and group, by any words from the title, authors, journal and year, such as `vaswani attention 2017`. Run **Cite** from the command palette, or type `/cite` with the Slash commands core plugin on.
+- **Cite as you type.** Search every Zotero library you have, personal and group, by any words from the title, authors, journal and year, such as `vaswani attention 2017`, or paste a DOI, PMID or PMCID to find that paper in your library. Run **Cite** from the command palette, or type `/cite` with the Slash commands core plugin on.
 - **Cite a highlight.** Search the text and comments of your PDF highlights and cite the paper with a link to that highlight. Hovering shows the quote (or, for an image annotation, the picture once Zotero has drawn it), and clicking opens the PDF in Zotero at that spot.
 - **References and a bibliography** in reading view and live preview: numbered in brackets, parentheses or superscript, or in any citation style's own form, such as Nature, APA or IEEE. Any style from [zotero.org/styles](https://www.zotero.org/styles) should work; Zotero downloads it when it's needed.
 - **Copy with citations** into Google Docs or Word. Choose Zotero → Refresh in the document and the citations become live Zotero citations in your document's style. Tested on macOS; see [Limitations](#limitations).

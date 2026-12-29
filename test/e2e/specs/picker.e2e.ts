@@ -54,6 +54,19 @@ describe("Citation picker", function () {
     expect(await noteText()).toContain("[van Dijk, Cell, 2018](zotero://select/library/items/VANDIJK8)");
   });
 
+  it("finds a paper by its DOI or PMID and cites it", async function () {
+    await pickerIn("insert-citation");
+    for (const id of ["PMID: 13054692", "https://doi.org/10.1038/171737A0"]) {
+      await $(".prompt-input").setValue(id);
+      await browser.waitUntil(async () => (await suggestions()).length === 1, { timeoutMsg: `not one suggestion for ${id}` });
+      expect((await suggestions())[0]).toContain("Molecular Structure of Nucleic Acids");
+      expect(await $$(".suggestion-item .suggestion-highlight")).toHaveLength(0);
+    }
+    await browser.keys("Enter");
+    await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
+    expect(await noteText()).toContain("(zotero://select/library/items/WATSON53)");
+  });
+
   it("finds items in a group library", async function () {
     await pickerIn("insert-citation");
     await browser.keys("attention vaswani");

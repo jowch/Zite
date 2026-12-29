@@ -1,9 +1,9 @@
 import { App, Editor, Notice, SuggestModal, renderMatches } from "obsidian";
 import { type AnnotationInfo, annotationSummary } from "./annotations.ts";
 import { escapeLinkText, itemUri } from "./citations.ts";
-import { ZoteroError } from "./csl.ts";
+import { ZoteroError, identifiers } from "./csl.ts";
 import { type Mark, type Segment, highlightRuns } from "./richtext.ts";
-import { type PickerEntry, matchRanges } from "./search.ts";
+import { type PickerEntry, hasId, matchRanges } from "./search.ts";
 import type { ZoteroCache } from "./zoterocache.ts";
 
 const MARK_TAG: Record<Mark, keyof HTMLElementTagNameMap> = { i: "em", b: "strong", sub: "sub", sup: "sup", sc: "span" };
@@ -33,7 +33,7 @@ type Suggestion =
   | { kind: "annotation"; annotation: AnnotationInfo; entry: PickerEntry };
 
 const PLACEHOLDER: Record<PickerMode, string> = {
-  items: "Search Zotero by title, author, journal or year",
+  items: "Search Zotero by title, author, journal, year, DOI or PMID",
   annotations: "Search Zotero highlights and comments",
 };
 
@@ -166,9 +166,11 @@ export class CitationModal extends SuggestModal<Suggestion> {
   }
 
   renderSuggestion(suggestion: Suggestion, el: HTMLElement): void {
-    const query = this.inputEl.value;
-    el.addClass("zite-suggestion");
     const { entry } = suggestion;
+    const typed = this.inputEl.value;
+    // Found by its DOI or PMID, which isn't shown: bits of the ID in other text are no match.
+    const query = hasId(entry, identifiers(typed)) ? "" : typed;
+    el.addClass("zite-suggestion");
     if (suggestion.kind === "item") {
       const titleEl = el.createDiv({ cls: "zite-suggestion-title" });
       renderRichMatches(titleEl, entry.titleSegments, matchRanges(entry.title, query));

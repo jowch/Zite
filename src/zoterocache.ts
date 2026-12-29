@@ -14,11 +14,11 @@
 import type { AnnotationData, AnnotationInfo } from "./annotations.ts";
 import type { CslItem, CslName } from "./csl.ts";
 import type { ItemRef } from "./citations.ts";
-import { ZoteroError, isUnavailable } from "./csl.ts";
-import { type PickerEntry, fold, search, toEntry, tokens } from "./search.ts";
+import { ZoteroError, identifiers, isUnavailable } from "./csl.ts";
+import { type PickerEntry, fold, hasId, search, toEntry, tokens } from "./search.ts";
 
 /** Bumped when what a saved library holds changes shape, so an old copy is refilled rather than read. */
-export const CACHE_FORMAT = 5;
+export const CACHE_FORMAT = 6;
 
 /** The three lists a library keeps: top-level items, annotations and attachments. */
 export type Kind = "papers" | "highlights" | "files";
@@ -235,12 +235,14 @@ export class ZoteroCache {
 
   /**
    * Highlights that match every word of the query in their text, comment, tags, or paper (title,
-   * authors, journal, year), and whose paper is known. Those matching more words in their own text come
-   * first, then the most recently changed.
+   * authors, journal, year), and whose paper is known. All those of a paper whose DOI, PMID or
+   * PMCID the query holds come first, then those matching more words in their own text, then the most
+   * recently changed.
    */
   searchHighlights(query: string, limit: number): HighlightHit[] {
     const words = tokens(query);
     if (!words.length) return [];
+    const ids = identifiers(query);
     const hits: { lib: Library; key: string; h: CachedHighlight; entry: PickerEntry; score: number }[] = [];
     for (const lib of this.libraries.values()) {
       const { highlights, files } = lib.record;
@@ -249,6 +251,10 @@ export class ZoteroCache {
         const entry = paper ? lib.entries.get(paper) : undefined;
         if (!entry) continue;
         const own = lib.folded.get(key) ?? "";
+        if (hasId(entry, ids)) {
+          hits.push({ lib, key, h, entry, score: words.length + 1 });
+          continue;
+        }
         let score = 0;
         for (const w of words) {
           if (own.includes(w)) score++;
@@ -1018,6 +1024,11 @@ export function compactCsl(csl: CslItem): CslItem {
   if (editor?.length) out.editor = editor;
   for (const field of ["container-title", "container-title-short", "journalAbbreviation"] as const) {
     if (csl[field]) out[field] = csl[field];
+  }
+  for (const field of ["DOI", "PMID", "PMCID"] as const) {
+    // Item types without the field, and Zotero before it had PMID and PMCID, keep it as a line in Extra.
+    const value = csl[field] ?? new RegExp(`^${field}:[ \\t]*(.+)$`, "im").exec(typeof csl.note === "string" ? csl.note : "")?.[1];
+    if (value) out[field] = value;
   }
   const parts = csl.issued?.["date-parts"]?.[0];
   if (parts?.[0]) out.issued = { "date-parts": [[parts[0]]] };
