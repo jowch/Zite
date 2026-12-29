@@ -15,7 +15,7 @@ export interface PickerEntry {
   meta: string;
   /** Text of the citation link the picker inserts */
   linkText: string;
-  /** Folded words of title, authors, editors, journal and year, padded with spaces */
+  /** Title, authors, editors, journal and year, from haystack() */
   haystack: string;
   /** DOI, PMID and PMCID, as idText() writes them */
   ids: string[];
@@ -23,19 +23,56 @@ export interface PickerEntry {
   dateModified: string;
 }
 
+/** Letters that aren't a plain letter with an accent, so NFD leaves them whole */
+const PLAIN: Record<string, string> = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ħ: "h", ı: "i" };
+
+/** Letters also written as two: Müller or Mueller, Sørensen or Soerensen, Nørgård or Norgaard */
+const SPELLED_OUT: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ø: "oe", å: "aa" };
+
+/** Which of those letters a name may be typed with spelled out. å goes on its own: Norgaard, but Angstroem. */
+const SPELLINGS = ["", "å", "äöüø", "äöüøå"];
+
+/** Apostrophes, the marks used as them in transliterated names (which Unicode calls letters), and hyphens */
+const JOINERS = /['’‘`´′ʹ-ʿ\-‐‑]/g;
+
 /** Lowercases, strips accents and turns punctuation into spaces, so "Müller-Lee" matches "muller lee". */
 export function fold(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[ßæœøłđðþħı]/g, (c) => PLAIN[c])
+    .replace(/(?:[^\p{L}\p{N}]|[ʹ-ʿ])+/gu, " ")
     .trim();
 }
 
-export function tokens(query: string): string[] {
-  const folded = fold(query);
-  return folded ? [...new Set(folded.split(" "))] : [];
+/** Folded text in each of SPELLINGS, all with the same number of words: "muller", "muller", "mueller", "mueller". */
+function foldSpellings(text: string): string[] {
+  const composed = text.normalize("NFC").toLowerCase();
+  if (!/[äöüøå]/.test(composed)) return [fold(text)];
+  return SPELLINGS.map((letters) => fold(composed.replace(/[äöüøå]/g, (c) => (letters.includes(c) ? SPELLED_OUT[c] : c))));
+}
+
+/**
+ * Text as query words are looked for in it: its folded words, then the other ways to type them,
+ * spelled out ("mueller") and without apostrophes and hyphens ("obrien" for O'Brien), padded with spaces.
+ */
+export function haystack(text: string): string {
+  const words = fold(text);
+  // Few words can be typed another way, and folding only those keeps loading a big library quick.
+  const special = text.split(/\s+/).filter((w) => /['`\-\u0080-\uffff]/.test(w)).join(" ");
+  if (!special) return ` ${words} `;
+  const known = new Set(words.split(" "));
+  const others = [special, special.replace(JOINERS, "")].flatMap(foldSpellings).flatMap((form) => form.split(" "));
+  return ` ${[words, ...new Set(others.filter((w) => !known.has(w)))].join(" ")} `;
+}
+
+/** The query's words, each with the forms any of which matches it: "Müller" is muller or mueller. */
+export function queryWords(query: string): string[][] {
+  const [first, ...others] = foldSpellings(query).map((form) => form.split(" "));
+  const words = new Map<string, string[]>();
+  for (const [i, w] of first.entries()) if (w) words.set(w, [...new Set([w, ...others.map((form) => form[i])])]);
+  return [...words.values()];
 }
 
 export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: string | null, dateModified = ""): PickerEntry {
@@ -51,7 +88,8 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
   const more = authors.length > 3 ? " et al." : "";
   const container = plainRichText(csl["container-title"] ?? "");
   const meta = [names.join(", ") + more, container, year(csl)].filter(Boolean).join(" · ");
-  const people = [...authors, ...(csl.editor ?? [])].map((n) => [n.family, n.given, n.literal].filter(Boolean).join(" "));
+  // Hyphens for a surname's spaces, so that "vandijk" finds van Dijk too.
+  const people = [...authors, ...(csl.editor ?? [])].map((n) => [n.family?.replace(/\s+/g, "-"), n.given, n.literal].filter(Boolean).join(" "));
   const fields = [
     title,
     ...people,
@@ -67,7 +105,7 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
     titleSegments,
     meta,
     linkText: linkText(csl),
-    haystack: ` ${fold(fields.join(" "))} `,
+    haystack: haystack(fields.join(" ")),
     ids: itemIds(csl),
     dateModified,
   };
@@ -114,7 +152,7 @@ export function hasId(entry: PickerEntry, text: string): boolean {
  * Entries with a DOI, PMID or PMCID in the query come before all of these.
  */
 export function search(entries: Iterable<PickerEntry>, query: string, limit = 50): PickerEntry[] {
-  const words = tokens(query);
+  const words = queryWords(query);
   if (!words.length) return [];
   const pasted = idText(query);
   const hits: { entry: PickerEntry; score: number }[] = [];
@@ -124,10 +162,10 @@ export function search(entries: Iterable<PickerEntry>, query: string, limit = 50
       continue;
     }
     let score = 0;
-    for (const w of words) {
-      if (entry.haystack.includes(` ${w} `)) score += 2;
-      else if (entry.haystack.includes(` ${w}`)) score += 1;
-      else if (!entry.haystack.includes(w)) continue outer;
+    for (const forms of words) {
+      if (forms.some((w) => entry.haystack.includes(` ${w} `))) score += 2;
+      else if (forms.some((w) => entry.haystack.includes(` ${w}`))) score += 1;
+      else if (!forms.some((w) => entry.haystack.includes(w))) continue outer;
     }
     hits.push({ entry, score });
   }
@@ -141,31 +179,33 @@ export function search(entries: Iterable<PickerEntry>, query: string, limit = 50
 
 /** Character ranges of text that match the query's words, merged and in order, for highlighting. */
 export function matchRanges(text: string, query: string): [number, number][] {
-  const words = tokens(query);
+  const words = queryWords(query);
   if (!words.length) return [];
-  // Fold character by character, remembering where each folded character came from.
-  let folded = "";
-  const origin: number[] = [];
-  let i = 0;
-  for (const ch of text) {
-    const piece = ch
-      .normalize("NFD")
-      .replace(/\p{M}+/gu, "")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]/gu, " ");
-    for (let k = 0; k < piece.length; k++) origin.push(i);
-    folded += piece;
-    i += ch.length;
-  }
-  origin.push(text.length);
+  // Fold letter by letter (with its accents), once for each form in haystack() that differs here,
+  // remembering which letter each folded character came from.
+  const letters = text.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
+  const different = [...new Set(letters)];
+  const spelled = different.map(foldSpellings);
+  const forms = (spelled.some((f) => f.length > 1) ? SPELLINGS : [""]).map((_, i) => new Map(different.map((l, k) => [l, (spelled[k][i] ?? spelled[k][0]) || " "])));
+  const joiners = different.filter((l) => l.replace(JOINERS, "") === "");
+  if (joiners.length) forms.push(...forms.map((form) => new Map([...form, ...joiners.map((l) => [l, ""] as const)])));
   const ranges: [number, number][] = [];
-  for (const w of words) {
-    for (let at = folded.indexOf(w); at !== -1; at = folded.indexOf(w, at + 1)) {
-      const end = at + w.length;
-      // The end is just past the original character that holds the last folded one.
-      const last = origin[end - 1];
-      const lastLen = text.codePointAt(last)! > 0xffff ? 2 : 1;
-      ranges.push([origin[at], last + lastLen]);
+  for (const form of forms) {
+    let folded = "";
+    const starts: number[] = [];
+    const ends: number[] = [];
+    let i = 0;
+    for (const letter of letters) {
+      const piece = form.get(letter)!;
+      for (let k = 0; k < piece.length; k++) {
+        starts.push(i);
+        ends.push(i + letter.length);
+      }
+      folded += piece;
+      i += letter.length;
+    }
+    for (const w of words.flat()) {
+      for (let at = folded.indexOf(w); at !== -1; at = folded.indexOf(w, at + 1)) ranges.push([starts[at], ends[at + w.length - 1]]);
     }
   }
   ranges.sort((a, b) => a[0] - b[0]);

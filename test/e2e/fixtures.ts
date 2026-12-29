@@ -108,6 +108,16 @@ export const PAPERS: Paper[] = [
     page: "716-729",
     doi: "10.1016/j.cell.2018.05.061",
   },
+  {
+    key: "OBRIEN12",
+    authors: [{ family: "O’Brien", given: "Aoife" }, { family: "Müller", given: "Jörg" }, { family: "Sørensen", given: "Pia" }],
+    title: "Names That Are Hard to Type",
+    journal: "Cell",
+    year: 2012,
+    volume: "148",
+    page: "1-9",
+    doi: "10.1000/names",
+  },
 ];
 
 export const GROUP_PAPERS: Paper[] = [

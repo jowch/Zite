@@ -530,6 +530,16 @@ describe("ZoteroCache", () => {
     );
   });
 
+  it("matches a highlight's words however they are typed", async () => {
+    const server = library();
+    server.edit("HL000001", (i) => (i.data.annotationText = "Schrödinger's T-cell"));
+    const { cache } = make(server);
+    await cache.refresh();
+    for (const query of ["schrodingers tcell", "schroedinger t-cell", "Schrödinger’s"]) {
+      assert.deepEqual(cache.searchHighlights(query, 10).map((h) => h.annotation.ref.key), ["HL000001"], query);
+    }
+  });
+
   it("fetches only files that hold highlights", async () => {
     const server = library();
     server.add(file("PDF00009", "VASWANI7", 30));

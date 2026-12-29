@@ -15,7 +15,7 @@ import type { AnnotationData, AnnotationInfo } from "./annotations.ts";
 import type { CslItem, CslName } from "./csl.ts";
 import type { ItemRef } from "./citations.ts";
 import { ZoteroError, isUnavailable } from "./csl.ts";
-import { type PickerEntry, fold, hasId, idText, search, toEntry, tokens } from "./search.ts";
+import { type PickerEntry, hasId, haystack, idText, queryWords, search, toEntry } from "./search.ts";
 
 /** Bumped when what a saved library holds changes shape, so an old copy is refilled rather than read. */
 export const CACHE_FORMAT = 6;
@@ -240,7 +240,7 @@ export class ZoteroCache {
    * recently changed.
    */
   searchHighlights(query: string, limit: number): HighlightHit[] {
-    const words = tokens(query);
+    const words = queryWords(query);
     if (!words.length) return [];
     const pasted = idText(query);
     const hits: { lib: Library; key: string; h: CachedHighlight; entry: PickerEntry; score: number }[] = [];
@@ -256,9 +256,9 @@ export class ZoteroCache {
           continue;
         }
         let score = 0;
-        for (const w of words) {
-          if (own.includes(w)) score++;
-          else if (!entry.haystack.includes(w)) continue outer;
+        for (const forms of words) {
+          if (forms.some((w) => own.includes(w))) score++;
+          else if (!forms.some((w) => entry.haystack.includes(w))) continue outer;
         }
         hits.push({ lib, key, h, entry, score });
       }
@@ -990,7 +990,7 @@ function paperEntry(record: LibraryRecord, key: string, paper: CachedPaper): Pic
 }
 
 function foldHighlight(h: CachedHighlight): string {
-  return ` ${fold(`${h.text} ${h.comment} ${h.tags}`)} `;
+  return haystack(`${h.text} ${h.comment} ${h.tags}`);
 }
 
 function dateOf(record: unknown): string | undefined {
