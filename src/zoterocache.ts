@@ -264,18 +264,14 @@ export class ZoteroCache {
       }
     }
     hits.sort((a, b) => b.score - a.score || (a.h.dateModified < b.h.dateModified ? 1 : a.h.dateModified > b.h.dateModified ? -1 : 0));
-    return hits.slice(0, limit).map(({ lib, key, h, entry }) => ({
-      entry,
-      annotation: {
-        ref: { groupId: lib.record.id || null, key },
-        type: h.type,
-        text: h.text,
-        comment: h.comment,
-        pageLabel: h.pageLabel,
-        attachmentKey: h.file,
-        parentKey: entry.ref.key,
-      },
-    }));
+    return hits.slice(0, limit).map(({ lib, key, h, entry }) => ({ entry, annotation: annotationInfo(lib, key, h, entry.ref.key) }));
+  }
+
+  /** A highlight, if the copy holds it. */
+  highlight(ref: ItemRef): AnnotationInfo | undefined {
+    const lib = this.libraries.get(ref.groupId ?? "");
+    const h = lib?.record.highlights.records.get(ref.key);
+    return lib && h && annotationInfo(lib, ref.key, h, lib.record.files.records.get(h.file) ?? null);
   }
 
   /** The picker entry for a paper, if the cache holds it. */
@@ -1034,4 +1030,16 @@ export function compactCsl(csl: CslItem): CslItem {
   if (parts?.[0]) out.issued = { "date-parts": [[parts[0]]] };
   else if (csl.issued?.literal) out.issued = { literal: csl.issued.literal };
   return out;
+}
+
+function annotationInfo(lib: Library, key: string, h: CachedHighlight, parentKey: string | null): AnnotationInfo {
+  return {
+    ref: { groupId: lib.record.id || null, key },
+    type: h.type,
+    text: h.text,
+    comment: h.comment,
+    pageLabel: h.pageLabel,
+    attachmentKey: h.file,
+    parentKey,
+  };
 }
