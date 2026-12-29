@@ -14,10 +14,8 @@ export interface CitedLink {
 export interface OpenCitation {
   from: number;
   to: number;
-  source: string;
-  /** Which of the places the note held this source it was, and how many there were, to find it again */
-  nth: number;
-  copies: number;
+  /** The note's text when it was opened, to find the citation again if the note changes */
+  note: string;
   links: CitedLink[];
 }
 
@@ -42,13 +40,10 @@ export function citationAt(text: string, offset: number, end = offset): OpenCita
       ? groups.find((g) => (offset < g.from ? blank(offset, g.from) : offset <= g.to || blank(g.to, offset)))
       : groups.find((g) => g.links.some((l) => [offset, end].some((at) => l.from < at && at < l.to)));
   if (!group) return null;
-  const source = text.slice(group.from, group.to);
   return {
     from: group.from,
     to: group.to,
-    source,
-    nth: places(text, source).indexOf(group.from),
-    copies: places(text, source).length,
+    note: text,
     links: group.links.map((l) => ({ item: l.item, annotation: l.annotation, text: l.text, source: text.slice(l.from, l.to) })),
   };
 }
@@ -59,21 +54,29 @@ export interface TextChange {
   text: string;
 }
 
-function places(text: string, part: string): number[] {
-  const found: number[] = [];
-  for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length)) found.push(at);
-  return found;
-}
-
 /**
  * The same citation in a note that may have changed since, such as by Sync, or null if it can't be
- * told which one it is now: it changed, or one just like it was added or removed.
+ * told which one it is now. It is the same if its text, or else its whole line, was in the note once
+ * and still is.
  */
 export function relocate(text: string, open: OpenCitation): OpenCitation | null {
-  const found = places(text, open.source);
-  if (found.length !== open.copies) return null;
-  const from = found[open.nth];
-  return { ...open, from, to: from + open.source.length };
+  const { from, to, note } = open;
+  if (text === note) return open;
+  // With a line break at both ends, so that the first and last lines are like the others
+  const [was, now] = [`\n${note}\n`, `\n${text}\n`];
+  const line = [was.lastIndexOf("\n", from), was.indexOf("\n", to + 1) + 1];
+  for (const [start, end] of [[from + 1, to + 1], line]) {
+    const part = was.slice(start, end);
+    if (!isOnce(was, part) || !isOnce(now, part)) continue;
+    const moved = now.indexOf(part) - start;
+    return { ...open, from: from + moved, to: to + moved, note: text };
+  }
+  return null;
+}
+
+function isOnce(text: string, part: string): boolean {
+  const at = text.indexOf(part);
+  return at >= 0 && text.indexOf(part, at + 1) < 0;
 }
 
 /** Quote marks, and a list, task or heading marker, which need the space after them */

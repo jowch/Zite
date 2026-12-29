@@ -83,7 +83,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
       this.inputEl,
       [...(this.editing?.links ?? [])],
       (link) => linkPage(link, (ref) => this.index.highlight(ref)),
-      () => this.inputEl.dispatchEvent(new Event("input")),
+      () => this.redrawKeepingSelection(),
     );
     this.modalEl.insertBefore(this.chips.el, this.resultContainerEl);
     this.applyMode();

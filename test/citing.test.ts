@@ -88,11 +88,19 @@ test("relocate follows a citation that moved, and gives up when it can't tell wh
   assert.equal(relocate(`New. See ${A}.`, open), null, "it changed");
   assert.equal(relocate(`${A} ${B}, ${A} ${B}`, open), null, "there are two now");
 
-  const two = `First ${A}. Second ${A} ${C}.`;
+  const two = `First ${A}.\nSecond ${A}.`;
   const [first, second] = [citationAt(two, two.indexOf(A))!, citationAt(two, two.lastIndexOf(A))!];
-  const both = `New. ${two}`;
+  assert.equal(relocate(two, second)?.from, second.from, "nothing changed");
+  const both = `New.\n${two}\nMore.`;
   assert.equal(relocate(both, first)?.from, both.indexOf(A));
   assert.equal(relocate(both, second)?.from, both.lastIndexOf(A));
-  assert.equal(relocate(`First [x${A.slice(1)}. Second ${A} ${C}.`, first), null, "the first of two changed");
-  assert.equal(relocate(`${A}, end`, citationAt(`${A}, ${A}, end`, 3)!), null, "the second is now where the first was");
+  const swapped = `Second ${A}.\nFirst ${A}.`;
+  assert.equal(relocate(swapped, first)?.from, swapped.lastIndexOf(A), "the lines changed places");
+  assert.equal(relocate(swapped, second)?.from, swapped.indexOf(A));
+  assert.equal(relocate(`Second ${A}.`, first), null, "only the other one is left");
+  assert.equal(relocate(`Third ${A}.\nSecond ${A}.`, first), null, "its line changed");
+  const oneLine = citationAt(`Alpha ${A}. Beta ${A}.`, 6)!;
+  assert.equal(relocate(`Beta ${A}. Alpha ${A}.`, oneLine), null, "swapped within the line");
+  const same = citationAt(`${A}\n${A}`, 0)!;
+  assert.equal(relocate(`${A}\n${A}\nMore.`, same), null, "two lines alike");
 });

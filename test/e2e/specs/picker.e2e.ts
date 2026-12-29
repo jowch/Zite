@@ -263,6 +263,18 @@ describe("Citation picker", function () {
       expect(await noteText()).toBe(`Models learn structure ${HIGHLIGHT} ${SHANNON}, as shown.\n`);
     });
 
+    it("keeps the selected result when a chip is removed", async function () {
+      await citeAt(NOTE, NOTE.indexOf(WATSON));
+      await search("nature");
+      expect((await suggestions()).length).toBeGreaterThan(1);
+      await browser.keys("ArrowDown");
+      const selected = () => browser.execute(() => [...document.querySelectorAll(".suggestion-item")].findIndex((el) => el.classList.contains("is-selected")));
+      expect(await selected()).toBe(1);
+      await $(".zite-chip:nth-child(2) .zite-chip-remove").click();
+      await browser.waitUntil(async () => (await chips()).length === 2);
+      expect(await selected()).toBe(1);
+    });
+
     it("drops the changes on Escape or a click outside", async function () {
       for (const leave of [() => browser.keys("Escape"), () => browser.action("pointer").move({ x: 5, y: 300 }).down().up().perform()]) {
         await citeAt(NOTE, NOTE.indexOf(WATSON));
