@@ -42,6 +42,7 @@ export class ChipRow {
     if (this.has(link)) return;
     this.links.push(link);
     this.changed(-1);
+    this.el.lastElementChild?.scrollIntoView({ block: "nearest" });
   }
 
   /** Handles a key pressed in the empty search box; false if it isn't one for the chips. */
@@ -94,6 +95,7 @@ export class ChipRow {
   draw(): void {
     this.pressed?.abort();
     this.pressed = null;
+    const top = this.el.scrollTop;
     this.el.empty();
     this.el.toggle(this.links.length > 0);
     this.links.forEach((link, i) => {
@@ -116,15 +118,15 @@ export class ChipRow {
       });
     });
     // Many chips scroll, and then a vertical swipe has to scroll them rather than drag one.
-    const scrolls = this.el.scrollHeight > this.el.clientHeight;
-    this.el.toggleClass("is-scrolling", scrolls);
-    if (scrolls) this.el.children[this.picked < 0 ? this.links.length - 1 : this.picked].scrollIntoView({ block: "nearest" });
+    this.el.toggleClass("is-scrolling", this.el.scrollHeight > this.el.clientHeight);
+    this.el.scrollTop = top;
+    this.el.children[this.picked]?.scrollIntoView({ block: "nearest" });
   }
 
   /**
    * A press on a chip picks it, or drags it by mouse or touch, the other chips making room as it
-   * goes. The row holds the pointer, since the chip itself moves in the page. Drawing the row again,
-   * which every end of a press does, ends the press.
+   * goes. The row holds the pointer, since the chip itself moves in the page. Drawing the row again
+   * ends the press.
    */
   private press(i: number, chip: HTMLElement, down: PointerEvent): void {
     const others = (Array.from(this.el.children) as HTMLElement[]).filter((c) => c !== chip);
@@ -150,7 +152,13 @@ export class ChipRow {
       else this.move(i, to);
       this.input.focus();
     });
-    on("pointercancel", () => this.draw());
+    // The browser took the press over to scroll the row, so leave the row as it was.
+    on("pointercancel", () => {
+      this.pressed?.abort();
+      this.pressed = null;
+      chip.removeClass("is-dragged");
+      this.el.insertBefore(chip, others[i] ?? null);
+    });
   }
 }
 

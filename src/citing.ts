@@ -15,6 +15,8 @@ export interface OpenCitation {
   from: number;
   to: number;
   source: string;
+  /** Whether the note held this source just once, so that it can be found again if it moves */
+  only: boolean;
   links: CitedLink[];
 }
 
@@ -36,10 +38,12 @@ export function citationAt(text: string, offset: number): OpenCitation | null {
     offset < g.from ? blank(offset, g.from) : offset <= g.to || blank(g.to, offset),
   );
   if (!group) return null;
+  const source = text.slice(group.from, group.to);
   return {
     from: group.from,
     to: group.to,
-    source: text.slice(group.from, group.to),
+    source,
+    only: count(text, source) === 1,
     links: group.links.map((l) => ({ item: l.item, annotation: l.annotation, text: l.text, source: text.slice(l.from, l.to) })),
   };
 }
@@ -50,19 +54,26 @@ export interface TextChange {
   text: string;
 }
 
+function count(text: string, part: string): number {
+  return text.split(part).length - 1;
+}
+
 /**
  * The same citation in a note that may have changed since, such as by Sync, or null if it isn't there
- * as it was, or is there more than once.
+ * as it was, or can't be told from another like it.
  */
 export function relocate(text: string, open: OpenCitation): OpenCitation | null {
   if (text.slice(open.from, open.to) === open.source) return open;
+  if (!open.only || count(text, open.source) !== 1) return null;
   const from = text.indexOf(open.source);
-  if (from < 0 || text.includes(open.source, from + 1)) return null;
   return { ...open, from, to: from + open.source.length };
 }
 
 /** Quote marks, and a list, task or heading marker, which need the space after them */
 const BLOCK_MARKERS = /^[ \t>]*(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]+\[.\])?|#{1,6})?[ \t]*$/;
+
+/** What a space doesn't belong before: the end of the line, closing punctuation, or the end of bold and the like */
+const NO_SPACE_BEFORE = /^[*_~=|]*(?:$|[\n\r.,;:!?)\]}'"’”»…])|^[*_~=|]+[ \t]/;
 
 /** The change that makes the citation hold these links, or null if it already does. */
 export function citationChange(text: string, open: OpenCitation, links: CitedLink[]): TextChange | null {
@@ -72,9 +83,9 @@ export function citationChange(text: string, open: OpenCitation, links: CitedLin
   if (!links.length) {
     // Take one of the spaces around the citation too: "one [..] two" or "one [..]."
     const line = text.slice(text.lastIndexOf("\n", from - 1) + 1, from);
-    const after = text[to] ?? "\n";
-    if (/^$|[ \t]$/.test(line) && /[ \t]/.test(after)) to++;
-    else if (/[ \t]$/.test(line) && /[.,;:!?)\]}'"’”»…]/.test(after) && !BLOCK_MARKERS.test(line)) from--;
+    const after = text.slice(to);
+    if (/^$|[ \t]$/.test(line) && /^[ \t]/.test(after)) to++;
+    else if (/[ \t]$/.test(line) && NO_SPACE_BEFORE.test(after) && !BLOCK_MARKERS.test(line)) from--;
   }
   return { from, to, text: links.map((l) => l.source).join(" ") };
 }

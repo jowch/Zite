@@ -46,6 +46,10 @@ test("removing every link takes one space with it", () => {
   assert.equal(edited(`One ${A} two`, 5, none), "One two");
   assert.equal(edited(`One ${A}[[Two]]`, 5, none), "One [[Two]]");
   assert.equal(edited(`${A} two`, 0, none), "two");
+  assert.equal(edited(`One ${A}\ntwo`, 5, none), "One\ntwo");
+  assert.equal(edited(`One ${A}`, 5, none), "One");
+  assert.equal(edited(`**One ${A}** two`, 7, none), "**One** two");
+  assert.equal(edited(`One ${A}*two*`, 5, none), "One *two*");
   assert.equal(edited(`- ${A}\n- b`, 3, none), "- \n- b");
   assert.equal(edited(`- ${A} two`, 3, none), "- two");
   assert.equal(edited(A, 0, none), "");
@@ -66,4 +70,6 @@ test("relocate follows a citation that moved, if it's the only one like it", () 
   assert.equal(relocate(moved, open)?.from, moved.indexOf(A));
   assert.equal(relocate(`New. See ${A}.`, open), null);
   assert.equal(relocate(`${A} ${B}, ${A} ${B}`, open), null);
+  // The first of two alike changed: the other isn't it.
+  assert.equal(relocate(`First [x${A.slice(1)}. Second ${A}.`, citationAt(`First ${A}. Second ${A}.`, 8)!), null);
 });
