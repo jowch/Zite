@@ -16,7 +16,7 @@ Write and cite in Obsidian, then paste into Google Docs or Word with live Zotero
   <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png" alt="The Cite picker with one paper added as a chip, and &quot;attention&quot; typed to find the next">
 </p>
 
-1. Press `Ctrl+P` (or `Cmd+P` on macOS) to open Obsidian's Command palette.
+1. In a note, press `Ctrl+P` (or `Cmd+P` on macOS) to open Obsidian's Command palette. On a phone or tablet, pull down from the top of the note.
 2. Type "cite" and choose **Cite (insert citation)**.
 3. Search all your Zotero libraries by title, author, journal, year, DOI, PMID or PMCID.
 4. Press Enter to add each paper, then Enter again to insert them as one citation.
@@ -57,20 +57,19 @@ Each paper you cite is a normal link, such as `[Vaswani, NeurIPS, 2017](zotero:/
 You need:
 
 - Obsidian 1.15 or later.
-- On a computer, Zotero 7 or later (tested with 10 and 11). On a phone or tablet, a library synced to zotero.org.
+- On a computer, Zotero 7 or later (tested with 10 on macOS and 11 on Linux). On a phone or tablet, a library synced to zotero.org.
 - For Google Docs, the Zotero Connector in your browser. For Word, Zotero's Word add-in.
 
 To set up:
 
 1. In Obsidian, open Settings → Community plugins → **Browse**, then install and enable [Zite](https://community.obsidian.md/plugins/zite).
-2. In Zotero, open Settings → Advanced and turn on **Allow other applications on this computer to communicate with Zotero**.
-3. Keep Zotero open while you work.
+2. Connect Zite to Zotero.
+   - **On a computer:** in Zotero, open Settings → Advanced and turn on **Allow other applications on this computer to communicate with Zotero**. Keep Zotero open while you work.
+   - **On a phone or tablet:** in Zite's settings, tap **Sign in with Zotero**. Zite then reads your synced library from zotero.org.
 
 The first time you click a citation, Obsidian asks about opening `zotero://` links. Tick "Always open zotero:// links".
 
-### Without the Zotero app
-
-Zite can also read a synced library from zotero.org. Phones and tablets always use this; on a computer, it lets you work with Zotero closed. In Zite's settings, click **Sign in with Zotero** or [add your own API key](https://github.com/jowch/Zite/blob/main/docs/guide.md#reading-from-zoteroorg).
+To keep working on a computer while Zotero is closed, sync your library to zotero.org and sign in there too. You can also [use your own API key](https://github.com/jowch/Zite/blob/main/docs/guide.md#reading-from-zoteroorg).
 
 ## Commands
 
@@ -92,7 +91,7 @@ The [guide](https://github.com/jowch/Zite/blob/main/docs/guide.md) covers every 
 Zite has no telemetry and connects only to Zotero:
 
 - **`http://localhost:23119`**, the Zotero app on your computer: to search your libraries and format citations.
-- **`https://api.zotero.org`**, only if you sign in or add an API key: to read your library and format references. Zite uses it when the Zotero app isn't available, and always on phones and tablets or with **Zotero web only** on. Every request includes your key. If you sign out or sign in again, Zite asks it to revoke the old key.
+- **`https://api.zotero.org`**, only if you sign in or add an API key: to read your library and format references. Zite uses it when the Zotero app isn't available, and always on phones and tablets or with **Zotero web only** on. Even while the app is running, it checks there whose key you added. Every request includes your key. If you sign out or sign in again, Zite asks it to revoke the old key.
 - **`https://www.zotero.org`**: to create a key when you click **Sign in with Zotero**, and to download your citation style while reading from zotero.org.
 
 On your device:
@@ -101,7 +100,7 @@ On your device:
 - **Your library:** paper details and highlights (text, comments, tags and pages) are saved in Obsidian's storage, outside your vault, for searching.
 - **Files outside your vault:** Zite reads the pictures for image highlights from Zotero's data directory (`~/Zotero/cache/` by default), to show them when you hover. It never writes there. To stop this, turn off **Show image highlights**.
 - **macOS clipboard:** **Copy with citations** runs the system's `osascript`, so that citations also paste into Google Docs in Safari and Firefox. It writes no files.
-- **Phone and tablet exports:** **Export to Word** saves the file in Zite's plugin folder, inside your vault. Zite deletes files over a day old when it starts.
+- **Phone and tablet exports:** when **Export to Word** opens the share sheet, it saves the file in Zite's plugin folder, inside your vault. Zite deletes these files when it starts, once they're a day old.
 
 See [Privacy in detail](https://github.com/jowch/Zite/blob/main/docs/privacy.md).
 

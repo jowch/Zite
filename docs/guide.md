@@ -50,4 +50,4 @@ If you sync your library with zotero.org, Zite can read it through Zotero's web 
 
 Or [create an API key](https://www.zotero.org/settings/keys/new) with **Allow library access** on (read-only is enough) and read access to any groups you cite from, and paste it into **Zotero API key** in Zite's settings.
 
-Either way, Obsidian keeps it in its secret storage on this device, not in Zite's settings file. While Zite reads from the web, "Zotero web" shows in the status bar, and Zite goes back to the app once it's running. Changes you make in Zotero show up only after Zotero syncs. To always read from the web, set **Read Zotero from** to **Zotero web only**.
+Either way, Obsidian keeps it in its secret storage on this device, not in Zite's settings file. When the app isn't running and Zite reads from the web instead, "Zotero web" shows in the status bar. Zite goes back to the app once it's running. Changes you make in Zotero show up only after Zotero syncs. To always read from the web, set **Read Zotero from** to **Zotero web only**.
