@@ -414,6 +414,9 @@ describe("ZoteroCache", () => {
     server.add(byField);
     server.add(byExtra);
     server.libraries.get("")![0].csljson!.DOI = "10.1000/lit"; // the paper with highlights
+    // Another paper's highlight, changed later, whose own text holds the ID.
+    server.add(file("PDF00009", "PAPER009", 20));
+    server.add(highlight("HL000009", "PDF00009", "see https://doi.org/10.1000/lit", 21, "2025-01-01T00:00:00Z"));
     const store = new MemoryStore();
     await make(server, store).cache.refresh();
     // Read back from the saved copy too.
@@ -424,7 +427,7 @@ describe("ZoteroCache", () => {
     for (const q of ["10.1000/xyz", "PMID: 13054692", "PMC3084092"]) assert.deepEqual(found(q), ["PAPER009"], q);
     assert.deepEqual(found("777777"), [], "an ID in a remark is another paper's");
     const hits = cache.searchHighlights("https://doi.org/10.1000/lit", 10);
-    assert.deepEqual(hits.map((h) => h.annotation.ref.key), ["HL000002", "HL000001"], "all of the paper's, latest first");
+    assert.deepEqual(hits.map((h) => h.annotation.ref.key), ["HL000002", "HL000001", "HL000009"], "all of the paper's, latest first, then others");
   });
 
   it("finds an author by the full surname, which the app splits, and shows and links it whole", async () => {

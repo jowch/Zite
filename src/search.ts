@@ -74,8 +74,8 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
 }
 
 /**
- * Text as IDs are looked for in it: lowercase (DOIs ignore case), web addresses decoded, and every
- * PMID and PMCID, labelled or in a link, written "pmid:13054692" and "pmc3084092".
+ * Text as IDs are looked for in it: lowercase (DOIs ignore case), web addresses decoded, and
+ * PMIDs and PMCIDs with their usual labels and links written "pmid:13054692" and "pmc3084092".
  */
 export function idText(text: string): string {
   return text

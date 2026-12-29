@@ -120,10 +120,15 @@ test("an ID matches whole, never as part of another paper's", () => {
     "3426584",
     "PMID: 342658441",
     "PMC83716051",
-    "2020",
   ]) {
     assert.deepEqual(found(query, withIds), [], query);
   }
+});
+
+test("a bare number of up to four digits is a year, not a PMID", () => {
+  const old = toEntry(item("KKKKKKKK", { title: "Five", PMID: "2019" }), null);
+  assert.deepEqual(found("2019", old), []);
+  assert.deepEqual(found("PMID: 2019", old), ["KKKKKKKK"]);
 });
 
 test("DOIs keep their odd characters, and may be saved as a link", () => {
