@@ -88,6 +88,10 @@ test("relocate follows a citation that moved, and gives up when it can't tell wh
   assert.equal(relocate(`New. See ${A}.`, open), null, "it changed");
   assert.equal(relocate(`${A} ${B}, ${A} ${B}`, open), null, "there are two now");
 
+  assert.equal(relocate(`See ${A} ${B} ${C}.`, open), null, "it gained a link at the end");
+  assert.equal(relocate(`See ${C} ${A} ${B}.`, open), null, "it gained a link at the start");
+  assert.equal(relocate(`\`See ${A} ${B}.\``, open), null, "it is code now");
+
   const two = `First ${A}.\nSecond ${A}.`;
   const [first, second] = [citationAt(two, two.indexOf(A))!, citationAt(two, two.lastIndexOf(A))!];
   assert.equal(relocate(two, second)?.from, second.from, "nothing changed");
@@ -113,6 +117,8 @@ test("removing every link takes the marks and brackets that held only the citati
   assert.equal(without(A), "");
   assert.equal(without(`x (**${A}** and y)`), "x (and y)");
   assert.equal(without(`"**${A}**" x`), '"" x');
+  assert.equal(without(`One^[${A}] two`), "One two");
+  assert.equal(without(`[${A}](http://x.y) z`), "[](http://x.y) z");
   assert.equal(without(`word(${A}).`), "word.");
   assert.equal(without(`One ***${A}** two* z`), "One *two* z");
   assert.equal(without(`One (see ${A}) two`), "One (see) two");

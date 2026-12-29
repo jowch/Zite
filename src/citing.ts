@@ -68,8 +68,9 @@ export function relocate(text: string, open: OpenCitation): OpenCitation | null 
   for (const [start, end] of [[from + 1, to + 1], line]) {
     const part = was.slice(start, end);
     if (!isOnce(was, part) || !isOnce(now, part)) continue;
-    const moved = now.indexOf(part) - start;
-    return { ...open, from: from + moved, to: to + moved, note: text };
+    // Unless it gained a link at either end
+    const found = citationAt(text, from + now.indexOf(part) - start + 1);
+    return found && text.slice(found.from, found.to) === note.slice(from, to) ? found : null;
   }
   return null;
 }
@@ -89,14 +90,19 @@ const NO_SPACE_AFTER = /(?:^|[\s([{|])[*_~=([{"'“‘«]*$/;
 const NO_SPACE_BEFORE = /^[*_~=|]*(?:$|[\n\r.,;:!?)\]}'"’”»…])|^[*_~=|]+[ \t]/;
 
 /**
- * The range with the brackets, bold and the like that hold only it, such as "(**[..]**)". Marks with a
- * letter or digit on their other side are no pair, by Markdown's own rule: in "**a**[..]**b**", they
- * belong to the text next to the link.
+ * The range with the brackets, inline footnote, bold and the like that hold only it, such as
+ * "(**[..]**)" or "^[[..]]". Marks with a letter or digit on their other side are no pair, by
+ * Markdown's own rule: in "**a**[..]**b**", they belong to the text next to the link.
  */
 function withWrappers(text: string, from: number, to: number): [number, number] {
   for (;;) {
     const [before, after] = [text.slice(0, from), text.slice(to)];
-    let n = ["()", "[]"].includes(before.slice(-1) + after.slice(0, 1)) ? 1 : 0;
+    if ((before.endsWith("(") && after.startsWith(")")) || (before.endsWith("^[") && after.startsWith("]"))) {
+      from -= before.endsWith("(") ? 1 : 2;
+      to++;
+      continue;
+    }
+    let n = 0;
     if (/(?:^|[^\p{L}\p{N}*_~=])[*_~=]+$/u.test(before) && /^[*_~=]+(?:$|[^\p{L}\p{N}*_~=])/u.test(after)) {
       while (/[*_~=]/.test(before.charAt(from - n - 1)) && before[from - n - 1] === after[n]) n++;
     }
