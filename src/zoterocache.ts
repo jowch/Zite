@@ -15,7 +15,7 @@ import type { AnnotationData, AnnotationInfo } from "./annotations.ts";
 import type { CslItem, CslName } from "./csl.ts";
 import type { ItemRef } from "./citations.ts";
 import { ZoteroError, isUnavailable } from "./csl.ts";
-import { type PickerEntry, fold, hasId, idText, search, toEntry, tokens } from "./search.ts";
+import { type Haystack, type PickerEntry, hasId, haystack, idText, queryWords, search, toEntry, wordScore } from "./search.ts";
 
 /** Bumped when what a saved library holds changes shape, so an old copy is refilled rather than read. */
 export const CACHE_FORMAT = 6;
@@ -159,7 +159,7 @@ interface Library {
   /** Picker entries of the papers, built as they arrive */
   entries: Map<string, PickerEntry>;
   /** Each highlight's text and comment, folded for matching */
-  folded: Map<string, string>;
+  folded: Map<string, Haystack>;
   /** Lists a save failed to write: written with the next save, so no saved version claims them */
   unsaved: Set<Kind>;
 }
@@ -240,7 +240,7 @@ export class ZoteroCache {
    * recently changed.
    */
   searchHighlights(query: string, limit: number): HighlightHit[] {
-    const words = tokens(query);
+    const words = queryWords(query);
     if (!words.length) return [];
     const pasted = idText(query);
     const hits: { lib: Library; key: string; h: CachedHighlight; entry: PickerEntry; score: number }[] = [];
@@ -250,15 +250,15 @@ export class ZoteroCache {
         const paper = files.records.get(h.file);
         const entry = paper ? lib.entries.get(paper) : undefined;
         if (!entry) continue;
-        const own = lib.folded.get(key) ?? "";
+        const own = lib.folded.get(key);
         if (hasId(entry, pasted)) {
           hits.push({ lib, key, h, entry, score: words.length + 1 });
           continue;
         }
         let score = 0;
-        for (const w of words) {
-          if (own.includes(w)) score++;
-          else if (!entry.haystack.includes(w)) continue outer;
+        for (const forms of words) {
+          if (own && wordScore(own, forms) !== null) score++;
+          else if (wordScore(entry.haystack, forms) === null) continue outer;
         }
         hits.push({ lib, key, h, entry, score });
       }
@@ -985,8 +985,8 @@ function paperEntry(record: LibraryRecord, key: string, paper: CachedPaper): Pic
   return toEntry({ ref: { groupId: record.id || null, key }, csl: paper.csl }, record.name, paper.dateModified);
 }
 
-function foldHighlight(h: CachedHighlight): string {
-  return ` ${fold(`${h.text} ${h.comment} ${h.tags}`)} `;
+function foldHighlight(h: CachedHighlight): Haystack {
+  return haystack(`${h.text} ${h.comment} ${h.tags}`);
 }
 
 function dateOf(record: unknown): string | undefined {

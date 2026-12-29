@@ -33,6 +33,74 @@ test("fold lowercases, strips accents and splits on punctuation", () => {
   assert.equal(fold("Müller-Lee, J."), "muller lee j");
 });
 
+/** Whether a query finds a paper by an author saved with this surname, and what it highlights of the name. */
+function byAuthor(family: string, query: string): string | null {
+  const entry = toEntry(item("LLLLLLLL", { title: "Six", author: [{ family }] }), null);
+  if (!search([entry], query).length) return null;
+  return matchRanges(family, query).map(([from, to]) => family.slice(from, to)).join("|");
+}
+
+test("a name with special letters is found with or without them, or spelled out", () => {
+  const cases: [string, string[]][] = [
+    ["Müller", ["müller", "muller", "mueller", "MÜLLER", "Mu\u0308ller"]],
+    ["Mu\u0308ller", ["müller", "muller", "mueller"]],
+    ["Sørensen", ["sørensen", "sorensen", "soerensen"]],
+    ["Ångström", ["ångström", "angstrom", "angstroem", "aangstroem"]],
+    ["Nørgård", ["nørgård", "norgard", "norgaard", "noergaard", "noergard"]],
+    ["Łukasiewicz", ["łukasiewicz", "lukasiewicz"]],
+    ["Weiß", ["weiß", "weiss", "WEIẞ"]],
+    ["Þórðarson", ["þórðarson", "thordarson"]],
+    ["Yıldız", ["yıldız", "yildiz"]],
+    ["Đorđević", ["đorđević", "dordevic"]],
+    ["Núñez", ["núñez", "nunez"]],
+  ];
+  for (const [family, queries] of cases) for (const query of queries) assert.equal(byAuthor(family, query), family, `${family}: ${query}`);
+  // Saved spelled out or without the accent, and typed with it.
+  assert.equal(byAuthor("Mueller", "müller"), "Mueller");
+  assert.equal(byAuthor("Soerensen", "sørensen"), "Soerensen");
+  assert.equal(byAuthor("Norgaard", "nørgård"), "Norgaard");
+  assert.equal(byAuthor("Muller", "müller"), "Muller");
+  assert.equal(byAuthor("Miller", "müller"), null);
+});
+
+test("apostrophes, hyphens and spaces in a name are optional", () => {
+  for (const family of ["O'Brien", "O’Brien", "OʼBrien", "O′Brien", "O`Brien"]) {
+    assert.equal(byAuthor(family, "obrien"), family);
+    for (const query of ["o'brien", "o’brien", "oʼbrien", "o brien"]) assert.equal(byAuthor(family, query), `${family[0]}|Brien`, `${family}: ${query}`);
+  }
+  for (const query of ["o'brien", "o’brien", "o brien", "obrien"]) assert.notEqual(byAuthor("OBrien", query), null, query);
+  assert.equal(byAuthor("Hawaiʻi", "hawaii"), "Hawaiʻi");
+  assert.equal(byAuthor("ʿAbd", "abd"), "Abd");
+  assert.equal(byAuthor("Müller-Lüdenscheidt", "muellerluedenscheidt"), "Müller-Lüdenscheidt");
+  assert.equal(byAuthor("Müller-Lüdenscheidt", "luedenscheidt"), "Lüdenscheidt");
+  for (const query of ["alkhalili", "al khalili", "al-khalili"]) assert.notEqual(byAuthor("al-Khalili", query), null, query);
+  for (const query of ["van dijk", "van-dijk"]) assert.equal(byAuthor("van Dijk", query), "van|Dijk", query);
+  // Found, but not highlighted: only haystack() joins a surname across its spaces.
+  assert.equal(byAuthor("van Dijk", "vandijk"), "");
+  assert.equal(byAuthor("Kramers–Kronig", "kramerskronig"), "Kramers–Kronig");
+});
+
+test("a query with a name both with and without its accent finds the spelled-out one", () => {
+  for (const query of ["muller müller", "müller muller"]) assert.notEqual(byAuthor("Mueller", query), null, query);
+});
+
+test("a word joined across hyphens matches only from the start of a part", () => {
+  const history = toEntry(item("PPPPPPPP", { title: "Labour history, 1920-1945" }), null);
+  assert.deepEqual(search([history], "history 2019"), []);
+  assert.deepEqual(matchRanges("Labour history, 1920-1945", "2019"), []);
+  assert.equal(byAuthor("ʿAbd al-Raḥmān", "alrahman"), "al-Raḥmān");
+  assert.equal(byAuthor("O'Brien", "obri"), "O'Bri");
+  assert.equal(byAuthor("Smith-O'Brien", "obrien"), "O'Brien");
+  assert.equal(byAuthor("Al-Sa'di", "al-sadi"), "Al|Sa'di");
+  assert.equal(byAuthor("O'Neill-Smith", "neillsmith"), "Neill-Smith");
+});
+
+test("a name typed another way ranks as a whole word", () => {
+  const mueller = toEntry(item("MMMMMMMM", { title: "Seven", author: [{ family: "Müller" }] }), null, "2020-01-01T00:00:00Z");
+  const start = toEntry(item("NNNNNNNN", { title: "Muellerian ducts" }), null, "2026-01-01T00:00:00Z");
+  assert.deepEqual(search([start, mueller], "mueller").map((e) => e.ref.key), ["MMMMMMMM", "NNNNNNNN"]);
+});
+
 test("every word must appear, in any order and any field", () => {
   assert.deepEqual(search([lee, kim], "lee macrophage 2019").map((e) => e.ref.key), ["AAAAAAAA"]);
   assert.deepEqual(search([lee, kim], "2019 nat immunol").map((e) => e.ref.key), ["AAAAAAAA"]);

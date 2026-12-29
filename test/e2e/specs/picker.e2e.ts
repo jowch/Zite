@@ -61,6 +61,19 @@ describe("Citation picker", function () {
     expect(await noteText()).toContain("[van Dijk, Cell, 2018](zotero://select/library/items/VANDIJK8)");
   });
 
+  it("finds and highlights names typed without their accents and apostrophes", async function () {
+    await pickerIn("insert-citation");
+    for (const query of ["obrien mueller soerensen", "OBrien Muller Sorensen"]) {
+      await $(".prompt-input").setValue(query);
+      await browser.waitUntil(async () => (await suggestions()).length === 1, { timeoutMsg: `not one suggestion for ${query}` });
+      const highlighted = await browser.execute(() => [...document.querySelectorAll(".suggestion-item .suggestion-highlight")].map((el) => el.textContent));
+      expect(highlighted).toEqual(["O’Brien", "Müller", "Sørensen"]);
+    }
+    await citeFirst();
+    await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
+    expect(await noteText()).toContain("[O’Brien, Cell, 2012](zotero://select/library/items/OBRIEN12)");
+  });
+
   it("finds a paper by its DOI or PMID and cites it", async function () {
     await pickerIn("insert-citation");
     for (const id of ["PMID: 13054692", "https://doi.org/10.1038/171737A0"]) {
@@ -118,10 +131,14 @@ describe("Citation picker", function () {
     const HIGHLIGHT = "[Jumper, Nature, 2021](zotero://select/library/items/JUMPER21?annotation=HLFOLD02)";
     const NOTE = `Models learn structure ${WATSON} ${SHANNON} ${HIGHLIGHT}, as shown.\n`;
 
+    let notes = 0;
+
     /** Opens Cite in a note with this text, with the cursor at the offset */
     async function citeAt(text: string, offset: number): Promise<void> {
-      await obsidianPage.write("Several.md", text);
-      await obsidianPage.openFile("Several.md");
+      // A new note each time: writing to the open one makes Obsidian merge the two.
+      const note = `Several ${++notes}.md`;
+      await obsidianPage.write(note, text);
+      await obsidianPage.openFile(note);
       await setMode("live");
       await browser.waitUntil(async () => (await noteText()) === text);
       await reopenAt(offset);
