@@ -14,8 +14,8 @@
 import type { AnnotationData, AnnotationInfo } from "./annotations.ts";
 import type { CslItem, CslName } from "./csl.ts";
 import type { ItemRef } from "./citations.ts";
-import { ZoteroError, identifiers, isUnavailable } from "./csl.ts";
-import { type PickerEntry, fold, hasId, search, toEntry, tokens } from "./search.ts";
+import { ZoteroError, isUnavailable } from "./csl.ts";
+import { type PickerEntry, fold, hasId, idText, search, toEntry, tokens } from "./search.ts";
 
 /** Bumped when what a saved library holds changes shape, so an old copy is refilled rather than read. */
 export const CACHE_FORMAT = 6;
@@ -242,7 +242,7 @@ export class ZoteroCache {
   searchHighlights(query: string, limit: number): HighlightHit[] {
     const words = tokens(query);
     if (!words.length) return [];
-    const ids = identifiers(query);
+    const pasted = idText(query);
     const hits: { lib: Library; key: string; h: CachedHighlight; entry: PickerEntry; score: number }[] = [];
     for (const lib of this.libraries.values()) {
       const { highlights, files } = lib.record;
@@ -251,7 +251,7 @@ export class ZoteroCache {
         const entry = paper ? lib.entries.get(paper) : undefined;
         if (!entry) continue;
         const own = lib.folded.get(key) ?? "";
-        if (hasId(entry, ids)) {
+        if (hasId(entry, pasted)) {
           hits.push({ lib, key, h, entry, score: words.length + 1 });
           continue;
         }

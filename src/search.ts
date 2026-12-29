@@ -1,6 +1,6 @@
 /** In-memory matching for the citation picker. Pure: no Obsidian or DOM APIs, so it runs in tests. */
 import type { ItemRef } from "./citations.ts";
-import { type ZoteroItem, identifiers, linkText, year } from "./csl.ts";
+import { type CslItem, type ZoteroItem, decoded, linkText, year } from "./csl.ts";
 import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 
 export interface PickerEntry {
@@ -17,7 +17,7 @@ export interface PickerEntry {
   linkText: string;
   /** Folded words of title, authors, editors, journal and year, padded with spaces */
   haystack: string;
-  /** DOI, PMID and PMCID, as identifiers() writes them */
+  /** DOI, PMID and PMCID, as idText() writes them */
   ids: string[];
   /** ISO time from Zotero, used to break ties so recently edited items come first */
   dateModified: string;
@@ -68,14 +68,42 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
     meta,
     linkText: linkText(csl),
     haystack: ` ${fold(fields.join(" "))} `,
-    ids: [csl.DOI, csl.PMID && `PMID:${csl.PMID}`, csl.PMCID && `PMCID:${csl.PMCID}`].flatMap((id) => identifiers(id ?? "")),
+    ids: itemIds(csl),
     dateModified,
   };
 }
 
-/** Whether the entry has one of these IDs, which identifiers() read from a query. */
-export function hasId(entry: PickerEntry, ids: string[]): boolean {
-  return ids.some((id) => entry.ids.includes(id));
+/**
+ * Text as IDs are looked for in it: lowercase (DOIs ignore case), web addresses decoded, and every
+ * PMID and PMCID, labelled or in a link, written "pmid:13054692" and "pmc3084092".
+ */
+export function idText(text: string): string {
+  return decoded(text.trim())
+    .toLowerCase()
+    .replace(/\bpmc(?:id:?\s*(?:pmc)?)?(?=\d)/g, "pmc")
+    .replace(/(?:\bpmid:?\s*|\bpubmed(?:\.ncbi\.nlm\.nih\.gov)?\/)(?=\d)/g, "pmid:")
+    // A bare number is a PMID only from five digits up: shorter ones are years.
+    .replace(/^(?=\d{5,8}$)/, "pmid:");
+}
+
+/** An item's DOI, PMID and PMCID, as idText() writes them. */
+function itemIds(csl: CslItem): string[] {
+  const doi = /10\.\d{4}\S+/.exec(idText(csl.DOI ?? ""))?.[0];
+  const pmid = /\d+/.exec(csl.PMID ?? "")?.[0];
+  const pmcid = /\d+/.exec(csl.PMCID ?? "")?.[0];
+  return [doi, pmid && `pmid:${pmid}`, pmcid && `pmc${pmcid}`].filter((id) => !!id) as string[];
+}
+
+/**
+ * Whether text (from idText()) holds one of the entry's IDs whole: "10.1038/nature1234" isn't in
+ * "10.1038/nature12345", nor a book's DOI in its chapter's. A preprint's version or a publisher's
+ * "/full" may follow it.
+ */
+export function hasId(entry: PickerEntry, text: string): boolean {
+  return entry.ids.some((id) => {
+    const at = text.indexOf(id);
+    return at !== -1 && /^(?:v\d+(?![a-z\d])|\.?(?:[^\w.-]|$))/.test(text.slice(at + id.length));
+  });
 }
 
 /**
@@ -87,10 +115,10 @@ export function hasId(entry: PickerEntry, ids: string[]): boolean {
 export function search(entries: Iterable<PickerEntry>, query: string, limit = 50): PickerEntry[] {
   const words = tokens(query);
   if (!words.length) return [];
-  const ids = identifiers(query);
+  const pasted = idText(query);
   const hits: { entry: PickerEntry; score: number }[] = [];
   outer: for (const entry of entries) {
-    if (hasId(entry, ids)) {
+    if (hasId(entry, pasted)) {
       hits.push({ entry, score: 2 * words.length + 1 });
       continue;
     }

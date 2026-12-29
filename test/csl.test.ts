@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ZoteroError, articleLink, identifiers, linkText, onlyUnreachable, shortReference, year } from "../src/csl.ts";
+import { ZoteroError, articleLink, linkText, onlyUnreachable, shortReference, year } from "../src/csl.ts";
 import { bothFailed } from "../src/router.ts";
 
 test("link text is first author, journal abbreviation, year", () => {
@@ -115,37 +115,4 @@ test("only Zotero not answering is something to wait out; a refusal, also from z
     assert.equal(onlyUnreachable(both), false, web.message);
   }
   assert.equal(onlyUnreachable(new Error("boom")), false);
-});
-
-test("an identifier reads the same however it is pasted", () => {
-  const forms: Record<string, string[]> = {
-    "10.1038/s41586-021-03819-2": [
-      "10.1038/s41586-021-03819-2",
-      " 10.1038/S41586-021-03819-2. ",
-      "doi:10.1038/s41586-021-03819-2",
-      "DOI: 10.1038/s41586-021-03819-2",
-      "https://doi.org/10.1038/s41586-021-03819-2",
-      "http://dx.doi.org/10.1038%2Fs41586-021-03819-2?utm_source=x#top",
-      "doi.org/10.1038%2Fs41586-021-03819-2?utm_source=x",
-      "www.doi.org/10.1038/s41586-021-03819-2",
-      "Nature 596, 583 (2021). https://doi.org/10.1038%2Fs41586-021-03819-2?utm_source=x (open access)",
-    ],
-    "10.1002/(sici)1521-3773(19980420)37:7<988::aid-anie988>3.0.co;2-#": ["10.1002/(SICI)1521-3773(19980420)37:7<988::AID-ANIE988>3.0.CO;2-#"],
-    "10.1000.10/123": ["10.1000.10/123"],
-    "pmid:34265844": ["34265844", "PMID: 34265844", "pmid 34265844", "https://pubmed.ncbi.nlm.nih.gov/34265844/", "https://www.ncbi.nlm.nih.gov/pubmed/34265844"],
-    "pmc8371605": [
-      "PMC8371605",
-      "pmcid: PMC8371605",
-      "PMCID:8371605",
-      "https://pmc.ncbi.nlm.nih.gov/articles/PMC8371605/",
-      "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8371605/?report=reader",
-    ],
-  };
-  for (const [id, texts] of Object.entries(forms)) for (const text of texts) assert.deepEqual(identifiers(text), [id], text);
-  for (const text of ["", "2019", "lee 34265844", "10.1038", "10.1038/", "pmc", "PMID:", "pubmed review 2019"]) assert.deepEqual(identifiers(text), [], text);
-  assert.deepEqual(identifiers("Nature 596, 583 (2021). https://doi.org/10.1038/s41586-021-03819-2. PMID: 34265844; PMCID: PMC8371605."), [
-    "10.1038/s41586-021-03819-2",
-    "pmid:34265844",
-    "pmc8371605",
-  ]);
 });

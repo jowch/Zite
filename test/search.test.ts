@@ -73,14 +73,61 @@ test("match ranges point into the original text, accents included", () => {
   assert.deepEqual(matchRanges("anything", ""), []);
 });
 
-test("a pasted DOI, PMID or PMCID finds its paper only, ahead of papers with the number in their text", () => {
-  const paper = toEntry(item("EEEEEEEE", { title: "One", DOI: "10.1038/nature1234", PMID: "34265844", PMCID: "PMC8371605" }), null);
-  const near = toEntry(item("FFFFFFFF", { title: "Two", DOI: "10.1038/nature12345", PMID: "342658441" }), null);
+const withIds = toEntry(item("EEEEEEEE", { title: "One", DOI: "10.1101/2020.01.02.1234", PMID: "34265844", PMCID: "PMC8371605" }), null);
+const found = (query: string, ...entries: (typeof withIds)[]) => search(entries, query).map((e) => e.ref.key);
+
+test("a DOI, PMID or PMCID finds its paper however it is pasted", () => {
+  for (const query of [
+    "10.1101/2020.01.02.1234",
+    " doi:10.1101/2020.01.02.1234. ",
+    "https://doi.org/10.1101/2020.01.02.1234",
+    "www.doi.org/10.1101%2F2020.01.02.1234?utm_source=x#top",
+    "https://www.biorxiv.org/content/10.1101/2020.01.02.1234v2.full",
+    "https://example.org/doi/10.1101/2020.01.02.1234/full",
+    "https://journals.example.org/article?id=10.1101/2020.01.02.1234&type=printable",
+    "[10.1101/2020.01.02.1234](https://doi.org/10.1101/2020.01.02.1234)",
+    "Lee A. One. bioRxiv (2020). https://doi.org/10.1101/2020.01.02.1234. PMID: 1; PMCID: PMC2.",
+    "10.9999/other;PMID:34265844",
+    "34265844",
+    "PMID: 34265844",
+    "pmid 34265844",
+    "https://pubmed.ncbi.nlm.nih.gov/34265844/",
+    "https://www.ncbi.nlm.nih.gov/pubmed/34265844",
+    "PMC8371605",
+    "PMCID: PMC8371605",
+    "PMCID:8371605",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC8371605/",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8371605/?report=reader",
+  ]) {
+    assert.deepEqual(found(query, withIds), ["EEEEEEEE"], query);
+  }
+});
+
+test("an ID matches whole, never as part of another paper's", () => {
+  for (const query of [
+    "10.1101/2020.01.02.123",
+    "10.1101/2020.01.02.12345",
+    "10.1101/2020.01.02.1234.5",
+    "10.1101/2020.01.02.1234-5",
+    "10.1101/2020.01.02.1234v2a",
+    "3426584",
+    "PMID: 342658441",
+    "PMC83716051",
+    "2020",
+  ]) {
+    assert.deepEqual(found(query, withIds), [], query);
+  }
+});
+
+test("DOIs keep their odd characters, and may be saved as a link", () => {
+  const DOI = "10.1002/(SICI)1521-3773(19980420)37:7<988::AID-ANIE988>3.0.CO;2-#";
+  for (const saved of [DOI, `https://doi.org/${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}`]) {
+    const old = toEntry(item("FFFFFFFF", { title: "Two", DOI: saved }), null);
+    for (const query of [DOI, `doi:${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}`]) assert.deepEqual(found(query, old), ["FFFFFFFF"], query);
+  }
+});
+
+test("a paper found by its ID comes before papers with that number in their text", () => {
   const inTitle = toEntry(item("GGGGGGGG", { title: "Sample 34265844" }), null, "2026-01-01T00:00:00Z");
-  const keys = (q: string) => search([inTitle, near, paper], q).map((e) => e.ref.key);
-  assert.deepEqual(keys("https://doi.org/10.1038/NATURE1234"), ["EEEEEEEE"]);
-  assert.deepEqual(keys("10.1038/nature123"), [], "part of a DOI could be another paper's");
-  assert.deepEqual(keys("PMC8371605"), ["EEEEEEEE"]);
-  assert.deepEqual(keys("doi:10.1/other PMID: 34265844; PMCID: PMC1"), ["EEEEEEEE"], "any one of several IDs will do");
-  assert.deepEqual(keys("34265844"), ["EEEEEEEE", "GGGGGGGG"]);
+  assert.deepEqual(found("34265844", inTitle, withIds), ["EEEEEEEE", "GGGGGGGG"]);
 });

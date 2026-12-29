@@ -134,33 +134,12 @@ export function shortReference(csl: CslItem): string {
   return [authors, title, source].filter(Boolean).map(sentence).join(" ") || "Untitled.";
 }
 
-function decoded(text: string): string {
+export function decoded(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
     return text;
   }
-}
-
-/**
- * The DOI, PMID and PMCID that text holds, each in one form to compare by: "10.1038/171737a0",
- * "pmid:13054692" and "pmc3084092". Reads an ID alone, labelled ("doi:…", "PMID: …"), in a web
- * address, or inside a pasted reference.
- */
-export function identifiers(text: string): string[] {
-  // In a web address the DOI may be percent-encoded, and a "?" or "#" ends it.
-  const plain = text.trim().replace(/(?:https?:\/\/|\bdoi\.org\/)\S+/gi, (link) => decoded(link.replace(/[?#].*$/, "")));
-  const doi = /\b10\.\d{4,9}(?:\.\d+)*\/\S+/.exec(plain)?.[0];
-  const rest = doi ? plain.replace(doi, "") : plain;
-  const pmcid = /\bPMC(?:ID:?\s*(?:PMC)?)?(\d+)/i.exec(rest)?.[1];
-  // A bare number is a PMID only from five digits up: shorter ones are years.
-  const pmid = (/(?:\bPMID:?\s*|\bpubmed(?:\.ncbi\.nlm\.nih\.gov)?\/)(\d+)/i.exec(rest) ?? /^(\d{5,8})$/.exec(rest))?.[1];
-  const ids: string[] = [];
-  // Punctuation after a DOI belongs to the sentence it was copied from. DOIs ignore case.
-  if (doi) ids.push(doi.replace(/[.,;:)\]}>"'”’]+$/, "").toLowerCase());
-  if (pmid) ids.push(`pmid:${pmid}`);
-  if (pmcid) ids.push(`pmc${pmcid}`);
-  return ids;
 }
 
 /**
