@@ -85,12 +85,12 @@ export function idText(text: string): string {
     .replace(/\bpmc(?:id:?\s*(?:pmc)?)?(?=\d)/g, "pmc")
     .replace(/(?:\bpmid:?\s*|\bpubmed\.ncbi\.nlm\.nih\.gov\/|\bnih\.gov\/pubmed\/)(?=\d)/g, "pmid:")
     // A bare number is a PMID only from five digits up: shorter ones are years.
-    .replace(/^(?=\d{5,8}$)/, "pmid:");
+    .replace(/^(?=\d{5,8}[.,;]?$)/, "pmid:");
 }
 
 /** An item's DOI, PMID and PMCID, as idText() writes them. */
 function itemIds(csl: CslItem): string[] {
-  const doi = /10\.\d{4}\S*[^\s.,;]/.exec(idText(bareDoi(csl)))?.[0];
+  const doi = /10\.\d{4}[\d.]*\/\S*[^\s.,;/]/.exec(idText(bareDoi(csl)))?.[0];
   const pmid = /\d+/.exec(csl.PMID ?? "")?.[0];
   const pmcid = /\d+/.exec(csl.PMCID ?? "")?.[0];
   return [doi, pmid && `pmid:${pmid}`, pmcid && `pmc${pmcid}`].filter((id) => !!id) as string[];

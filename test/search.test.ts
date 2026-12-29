@@ -93,6 +93,7 @@ test("a DOI, PMID or PMCID finds its paper however it is pasted", () => {
     "Lee A. One. bioRxiv (2020). https://doi.org/10.1101/2020.01.02.1234. PMID: 1; PMCID: PMC2.",
     "10.9999/other;PMID:34265844",
     "34265844",
+    "34265844.",
     "PMID: 34265844",
     "pmid 34265844",
     "https://pubmed.ncbi.nlm.nih.gov/34265844/",
@@ -134,8 +135,12 @@ test("DOIs keep their odd characters, and may be saved as a link", () => {
 });
 
 test("a DOI is found when saved untidily, or when it looks like a PubMed link", () => {
-  const tidy: [string, string][] = [["10.1088/abc., ", "10.1088/abc"], ["10.1088/abc%2Fd", "10.1088/abc/d"], ["10.1093/pubmed/24.1.2", "10.1093/pubmed/24.1.2"]];
+  const tidy: [string, string][] = [["10.1088/abc., ", "10.1088/abc"], ["10.1088/abc/", "10.1088/abc"], ["10.1088/abc%2Fd", "10.1088/abc/d"], ["10.1093/pubmed/24.1.2", "10.1093/pubmed/24.1.2"]];
   for (const [DOI, query] of tidy) assert.deepEqual(found(query, toEntry(item("HHHHHHHH", { title: "Three", DOI }), null)), ["HHHHHHHH"], DOI);
+});
+
+test("a DOI cut off after its prefix matches nothing", () => {
+  assert.deepEqual(found("10.1002/(SICI)1521", toEntry(item("JJJJJJJJ", { title: "Four", DOI: "10.1002/ xyz" }), null)), []);
 });
 
 test("a paper found by its ID comes before papers with that number in their text", () => {

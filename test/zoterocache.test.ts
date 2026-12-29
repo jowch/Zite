@@ -410,7 +410,7 @@ describe("ZoteroCache", () => {
     Object.assign(byField.csljson!, { DOI: "10.1000/ABC", PMID: "34265844", PMCID: "PMC8371605" });
     const byExtra = paper("PAPER009", "Extra", "");
     delete byExtra.csljson!.DOI;
-    byExtra.csljson!.note = "A remark\nDOI: 10.1000/xyz\nPMID: 13054692\nPMCID: PMC3084092";
+    byExtra.csljson!.note = "A remark\nDOI: 10.1000/xyz\nPMID: 13054692; PMCID: PMC3084092";
     server.add(byField);
     server.add(byExtra);
     server.libraries.get("")![0].csljson!.DOI = "10.1000/lit"; // the paper with highlights
