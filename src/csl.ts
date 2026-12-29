@@ -150,8 +150,8 @@ function decoded(text: string): string {
 export function identifiers(text: string): string[] {
   const t = text.trim();
   // In a web address the DOI may be percent-encoded, and a "?" or "#" ends it.
-  const plain = /^(?:https?:|(?:dx\.)?doi\.org\/)/i.test(t) ? decoded(t.replace(/[?#].*$/, "")) : t;
-  const doi = /\b10\.\d{4,9}\/\S+/.exec(plain)?.[0];
+  const plain = /^(?:https?:|(?:www\.|dx\.)?doi\.org\/)/i.test(t) ? decoded(t.replace(/[?#].*$/, "")) : t;
+  const doi = /\b10\.\d{4,9}(?:\.\d+)*\/\S+/.exec(plain)?.[0];
   const rest = doi ? plain.replace(doi, "") : plain;
   const pmcid = /\bPMC(?:ID:?\s*(?:PMC)?)?(\d+)/i.exec(rest)?.[1];
   // A bare number is a PMID only from five digits up: shorter ones are years.
