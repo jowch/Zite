@@ -10,19 +10,19 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ### Added
 
-- Paste a DOI, PMID or PMCID into **Cite** to find that paper in your Zotero library: the ID alone, with its label (`doi:10.1038/171737a0`, `PMID: 13054692`), in a doi.org, PubMed or PubMed Central link, in many publishers' links that include the DOI, or inside a whole pasted reference. In the highlight search, it lists that paper's highlights. ([#77])
+- Paste a DOI, PMID or PMCID into **Cite** to find the paper in your Zotero library that has it. Zite doesn't look IDs up, so a PMID or PMCID finds a paper only if its Zotero item holds that ID, in its own field or in Extra. The ID can come alone, with its label (`doi:10.1038/171737a0`, `PMID: 13054692`), in a doi.org, PubMed or PubMed Central link, in many publishers' links that include the DOI, or inside a whole pasted reference. In the highlight search, it lists that paper's highlights. ([#77])
 - Search finds names and other words with special characters however you type them: "Müller" by `muller` or `mueller`, "Sørensen" by `sorensen` or `soerensen`, "Weiß" by `weiss`, "O'Brien" by `obrien` and "van Dijk" by `vandijk`, with straight or curly apostrophes. ([#78])
-- Cite several papers at once: in **Cite**, Enter or a click adds a paper as a chip, and Enter in the empty search writes them as one citation. Drag chips to reorder them, or click × to remove one. ([#79])
-- Change a citation you already have: run **Cite** with the cursor in it or next to it, and its papers are there as chips. Papers you leave in keep their link text, page numbers and highlights as they were. ([#79])
+- Cite several papers at once: in **Cite** and **Cite highlight**, Enter or a click adds a paper as a chip, and Enter in the empty search writes them as one citation. Drag chips to reorder them, or click × to remove one. ([#79])
+- Change a citation you already have: run **Cite** or **Cite highlight** with the cursor in it or next to it, and its papers are there as chips. Papers you leave in keep their link text, page numbers and highlights as they were. ([#79])
 
 ### Changed
 
-- **Cite** now takes Enter twice for one paper: once to add it, once to insert the citation. Esc drops what you've picked. ([#79])
+- **Cite** and **Cite highlight** now take Enter twice for one paper: once to add it, once to insert the citation. Esc drops what you've picked. ([#79])
 
 ### Fixed
 
 - Running **Cite** with the cursor inside a citation no longer puts the new link inside the old one, which broke both. ([#79])
-- Searching for an author such as "van Dijk" or "de la Cruz" by the full surname now finds their papers when Zite reads from the Zotero app. New citation links, the search results and the short references shown while Zotero is closed use the full surname too, instead of "Dijk"; links already in your notes stay as they are. After this update, each device reads its saved copy of your library from Zotero again, once: seconds from the Zotero app, and up to a few minutes from zotero.org for a large library. Until that first read, search and the short references have nothing to show, so open Obsidian once with Zotero open or online after updating. ([#76])
+- Searching for an author such as "van Dijk" or "de la Cruz" by the full surname now finds their papers when Zite reads from the Zotero app. New citation links, the search results and the short references shown while Zotero is closed use the full surname too, instead of "Dijk"; links already in your notes stay as they are. After this update, each device reads its saved copy of your library from Zotero again, once for each vault: seconds from the Zotero app, and a minute or two from zotero.org for a large library. Until that first read, search and the short references have nothing to show, so open Obsidian once with Zotero open or online after updating. ([#76])
 
 ## [0.3.0] - 2026-12-26
 
