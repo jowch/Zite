@@ -174,6 +174,9 @@ describe("Citation picker", function () {
       await browser.waitUntil(async () => (await chips()).length === 1);
       expect(await $(".prompt-input").getValue()).toBe("");
       expect(await suggestions()).toEqual(["Insert citation (1 paper)"]);
+      // One chip fits, so there is nothing to scroll.
+      expect(await browser.execute(() => { const row = document.querySelector(".zite-chips")!; return row.scrollHeight - row.clientHeight; })).toBe(0);
+      expect(await $(".zite-chips.is-scrolling").isExisting()).toBe(false);
       await search("shannon communication");
       await $(".suggestion-item:first-child").click();
       await browser.waitUntil(async () => (await chips()).length === 2);

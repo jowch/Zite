@@ -106,7 +106,9 @@ ol.zite-bibliography-list {
   gap: 6px;
   max-height: 25vh;
   overflow-y: auto;
-  padding: 10px 12px 0;
+
+  /* Room at the bottom for the remove buttons' target, or the row would always scroll */
+  padding: 10px 12px 4px;
 }
 
 .zite-chip {
