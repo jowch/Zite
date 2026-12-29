@@ -92,6 +92,11 @@ export class ChipRow {
     return getComputedStyle(this.el).direction === "rtl";
   }
 
+  /** Shows pages that have loaded since, unless a chip is being dragged. */
+  refresh(): void {
+    if (!this.pressed) this.draw();
+  }
+
   draw(): void {
     this.pressed?.abort();
     this.pressed = null;

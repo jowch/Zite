@@ -220,6 +220,32 @@ describe("Citation picker", function () {
       expect(await chips()).toEqual([]);
     });
 
+    it("edits the citation when part of a link is selected, and replaces a whole one", async function () {
+      const text = `See ${WATSON} here.\n`;
+      const SHANNON_NEW = "[Shannon, Bell System Technical Journal, 1948](zotero://select/library/items/SHANNON4)";
+      for (const [from, to, before, after] of [
+        [5, 11, ["Watson, Nature, 1953, p. 4"], `See ${WATSON} ${SHANNON_NEW} here.\n`],
+        [4, 4 + WATSON.length, [], `See ${SHANNON_NEW} here.\n`],
+      ] as const) {
+        await citeAt(text, 0);
+        await browser.keys("Escape");
+        await closed();
+        await browser.executeObsidian(({ app, obsidian }, from, to) => {
+          const editor = app.workspace.getActiveViewOfType(obsidian.MarkdownView)!.editor;
+          editor.setSelection({ line: 0, ch: from }, { line: 0, ch: to });
+        }, from, to);
+        await browser.executeObsidianCommand("zite:insert-citation");
+        await $(".prompt-input").waitForDisplayed();
+        expect(await chips()).toEqual(before);
+        await search("shannon communication");
+        await browser.keys("Enter");
+        await browser.waitUntil(async () => (await chips()).length === before.length + 1);
+        await browser.keys("Enter");
+        await closed();
+        expect(await noteText()).toBe(after);
+      }
+    });
+
     it("moves a chip by dragging it, and removes one with its button", async function () {
       await citeAt(NOTE, NOTE.indexOf(WATSON));
       const chip = (n: number) => $(`.zite-chip:nth-child(${n})`);

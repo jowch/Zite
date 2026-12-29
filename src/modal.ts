@@ -76,8 +76,8 @@ export class CitationModal extends SuggestModal<Suggestion> {
     super(app);
     this.emptyStateText = HINT[mode];
     this.limit = 50;
-    // A selection is replaced, as before.
-    this.editing = editor.somethingSelected() ? null : citationAt(editor.getValue(), editor.posToOffset(editor.getCursor()));
+    const at = (end: "from" | "to") => editor.posToOffset(editor.getCursor(end));
+    this.editing = citationAt(editor.getValue(), at("from"), at("to"));
     this.chips = new ChipRow(
       createDiv(),
       this.inputEl,
@@ -124,6 +124,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
     // the user arrowed to selected.
     this.unsubscribe = this.index.onChange(() => {
       this.showInstructions();
+      this.chips.refresh();
       const text = this.emptyStateText;
       const fresh = this.suggest(this.inputEl.value);
       // Also when the list stays empty but says something else now (loading done, an error).
