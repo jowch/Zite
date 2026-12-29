@@ -74,7 +74,10 @@ test("apostrophes, hyphens and spaces in a name are optional", () => {
   assert.equal(byAuthor("Müller-Lüdenscheidt", "muellerluedenscheidt"), "Müller-Lüdenscheidt");
   assert.equal(byAuthor("Müller-Lüdenscheidt", "luedenscheidt"), "Lüdenscheidt");
   for (const query of ["alkhalili", "al khalili", "al-khalili"]) assert.notEqual(byAuthor("al-Khalili", query), null, query);
-  for (const query of ["vandijk", "van dijk", "van-dijk"]) assert.notEqual(byAuthor("van Dijk", query), null, query);
+  for (const query of ["van dijk", "van-dijk"]) assert.equal(byAuthor("van Dijk", query), "van|Dijk", query);
+  // Found, but not highlighted: only haystack() joins a surname across its spaces.
+  assert.equal(byAuthor("van Dijk", "vandijk"), "");
+  assert.equal(byAuthor("Kramers–Kronig", "kramerskronig"), "Kramers–Kronig");
 });
 
 test("a query with a name both with and without its accent finds the spelled-out one", () => {

@@ -40,8 +40,8 @@ const SPELLED_OUT: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ø: 
 /** Which of those letters a name may be typed with spelled out. å goes on its own: Norgaard, but Angstroem. */
 const SPELLINGS = ["", "å", "äöüø", "äöüøå"];
 
-/** Apostrophes, the marks used as them in transliterated names (which Unicode calls letters), and hyphens */
-const JOINERS = /['’‘`´′ʹ-ʿ\-‐‑]/g;
+/** Apostrophes, the marks used as them in transliterated names (which Unicode calls letters), hyphens and en dashes */
+const JOINERS = /['’‘`´′ʹ-ʿ\-‐‑–]/g;
 
 /** Lowercases, strips accents and turns punctuation into spaces, so "Müller-Lee" matches "muller lee". */
 export function fold(text: string): string {
@@ -54,11 +54,11 @@ export function fold(text: string): string {
     .trim();
 }
 
-/** Folded text in each of SPELLINGS, all with the same number of words: "muller", "muller", "mueller", "mueller". */
-function foldSpellings(text: string): string[] {
+/** Text in each of SPELLINGS, or just as it is without those letters. All have the same number of words. */
+function spellings(text: string): string[] {
   const composed = text.normalize("NFC").toLowerCase();
-  if (!/[äöüøå]/.test(composed)) return [fold(text)];
-  return SPELLINGS.map((letters) => fold(composed.replace(/[äöüøå]/g, (c) => (letters.includes(c) ? SPELLED_OUT[c] : c))));
+  if (!/[äöüøå]/.test(composed)) return [text];
+  return SPELLINGS.map((letters) => composed.replace(/[äöüøå]/g, (c) => (letters.includes(c) ? SPELLED_OUT[c] : c)));
 }
 
 export function haystack(text: string): Haystack {
@@ -68,7 +68,7 @@ export function haystack(text: string): Haystack {
   if (!special) return { words: ` ${words} `, joined: "" };
   const known = new Set(words.split(" "));
   const added = (from: string) => {
-    const more = [...new Set(foldSpellings(from).flatMap((form) => form.split(" ")))].filter((w) => !known.has(w));
+    const more = [...new Set([...new Set(spellings(from))].flatMap((form) => fold(form).split(" ")))].filter((w) => !known.has(w));
     for (const w of more) known.add(w);
     return more.join(" ");
   };
@@ -85,14 +85,16 @@ export function haystack(text: string): Haystack {
  * 0 for a part inside one, and null for no match.
  */
 export function wordScore({ words, joined }: Haystack, forms: string[]): number | null {
+  // Most text doesn't match, so that is ruled out first.
+  if (!forms.some((w) => words.includes(w) || joined.includes(` ${w}`))) return null;
   if (forms.some((w) => words.includes(` ${w} `) || joined.includes(` ${w} `))) return 2;
   if (forms.some((w) => words.includes(` ${w}`) || joined.includes(` ${w}`))) return 1;
-  return forms.some((w) => words.includes(w)) ? 0 : null;
+  return 0;
 }
 
 /** The query's words, each with the forms any of which matches it: "Müller" is muller or mueller. */
 export function queryWords(query: string): string[][] {
-  const [first, ...others] = foldSpellings(query).map((form) => form.split(" "));
+  const [first, ...others] = spellings(query).map((form) => fold(form).split(" "));
   const words = new Map<string, string[]>();
   for (const [i, w] of first.entries()) if (w) words.set(w, [...new Set([...(words.get(w) ?? [w]), ...others.map((form) => form[i])])]);
   return [...words.values()];
@@ -208,10 +210,11 @@ export function matchRanges(text: string, query: string): [number, number][] {
   // remembering which letter each folded character came from.
   const letters = text.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
   const different = [...new Set(letters)];
-  const spelled = different.map(foldSpellings);
+  const spelled = different.map((l) => spellings(l).map(fold));
   const forms = (spelled.some((f) => f.length > 1) ? SPELLINGS : [""]).map((_, i) => new Map(different.map((l, k) => [l, (spelled[k][i] ?? spelled[k][0]) || " "])));
   const joiners = different.filter((l) => l.replace(JOINERS, "") === "");
-  const joined = joiners.length ? forms.map((form) => new Map([...form, ...joiners.map((l) => [l, ""] as const)])) : [];
+  const passes = forms.map((form) => ({ form, joined: false }));
+  if (joiners.length) passes.push(...forms.map((form) => ({ form: new Map([...form, ...joiners.map((l) => [l, ""] as const)]), joined: true })));
   const partStarts = new Set<number>();
   let offset = 0;
   for (const [i, letter] of letters.entries()) {
@@ -219,7 +222,7 @@ export function matchRanges(text: string, query: string): [number, number][] {
     offset += letter.length;
   }
   const ranges: [number, number][] = [];
-  for (const form of [...forms, ...joined]) {
+  for (const { form, joined } of passes) {
     let folded = "";
     const starts: number[] = [];
     const ends: number[] = [];
@@ -236,7 +239,7 @@ export function matchRanges(text: string, query: string): [number, number][] {
     for (const w of words.flat()) {
       for (let at = folded.indexOf(w); at !== -1; at = folded.indexOf(w, at + 1)) {
         // As in haystack(), joined parts match only from the start of one.
-        if (joined.includes(form) && !partStarts.has(starts[at])) continue;
+        if (joined && !partStarts.has(starts[at])) continue;
         ranges.push([starts[at], ends[at + w.length - 1]]);
       }
     }
