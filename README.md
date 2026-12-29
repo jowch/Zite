@@ -69,7 +69,7 @@ To set up:
 
 The first time you click a citation, Obsidian asks about opening `zotero://` links. Tick "Always open zotero:// links".
 
-To keep working on a computer while Zotero is closed, sync your library to zotero.org and sign in there too. You can also [use your own API key](https://github.com/jowch/Zite/blob/main/docs/guide.md#reading-from-zoteroorg).
+To keep working on a computer while Zotero is closed, sync your library to zotero.org and click **Sign in with Zotero** in Zite's settings. You can also [use your own API key](https://github.com/jowch/Zite/blob/main/docs/guide.md#reading-from-zoteroorg).
 
 ## Commands
 
@@ -91,7 +91,7 @@ The [guide](https://github.com/jowch/Zite/blob/main/docs/guide.md) covers every 
 Zite has no telemetry and connects only to Zotero:
 
 - **`http://localhost:23119`**, the Zotero app on your computer: to search your libraries and format citations.
-- **`https://api.zotero.org`**, only if you sign in or add an API key: to read your library and format references. Zite uses it when the Zotero app isn't available, and always on phones and tablets or with **Zotero web only** on. Even while the app is running, it checks there whose key you added. Every request includes your key. If you sign out or sign in again, Zite asks it to revoke the old key.
+- **`https://api.zotero.org`**, only if you sign in or add an API key: to read your library and format references. Zite uses it when the Zotero app isn't available, and always on phones and tablets or with **Zotero web only** on. Even while the app is running, Zite asks it which account the key belongs to. Every request includes your key. If you sign out or sign in again, Zite asks it to revoke the old key.
 - **`https://www.zotero.org`**: to create a key when you click **Sign in with Zotero**, and to download your citation style while reading from zotero.org.
 
 On your device:
