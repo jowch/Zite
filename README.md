@@ -6,7 +6,7 @@
 
 <p align="center">Zotero citations you can copy into Google Docs or Word.</p>
 
-Write and cite in Obsidian, then paste into Google Docs or Word with live Zotero citations. No Better BibTeX, `.bib` files or citekeys needed.
+Write and cite in Obsidian, then paste into Google Docs or Word with live Zotero citations. No Better BibTeX, `.bib` files or citekeys needed. **[Get started](https://github.com/jowch/Zite#get-started)**
 
 ## What it does
 
@@ -107,8 +107,8 @@ See [Privacy in detail](https://github.com/jowch/Zite/blob/main/docs/privacy.md)
 
 ## Limitations
 
-- **macOS** is the only system Zite is used on every day. Linux and Windows are covered by automated tests.
-- **iPhone** has been tried; Android hasn't. Copy with citations hasn't been tried on any phone or tablet, and image highlights don't show there.
+- **Tested on macOS and iOS.** Automated tests also run on Windows and Linux. If you use Zite there or on Android, [tell us how it goes](https://github.com/jowch/Zite/issues); feedback and contributions are welcome.
+- **On phones and tablets**, Copy with citations hasn't been tested yet, and image highlights don't show.
 - **Export to PDF** in Obsidian prints citations as link text, with no numbers or bibliography.
 
 See all [known limitations](https://github.com/jowch/Zite/blob/main/docs/known-limitations.md).
