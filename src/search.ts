@@ -1,6 +1,6 @@
 /** In-memory matching for the citation picker. Pure: no Obsidian or DOM APIs, so it runs in tests. */
 import type { ItemRef } from "./citations.ts";
-import { type CslItem, type ZoteroItem, decoded, linkText, year } from "./csl.ts";
+import { type CslItem, type ZoteroItem, bareDoi, decoded, linkText, year } from "./csl.ts";
 import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 
 export interface PickerEntry {
@@ -78,7 +78,9 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
  * PMID and PMCID, labelled or in a link, written "pmid:13054692" and "pmc3084092".
  */
 export function idText(text: string): string {
-  return decoded(text.trim())
+  return text
+    .trim()
+    .replace(/(?:%[\da-f]{2})+/gi, (codes) => decoded(codes))
     .toLowerCase()
     .replace(/\bpmc(?:id:?\s*(?:pmc)?)?(?=\d)/g, "pmc")
     .replace(/(?:\bpmid:?\s*|\bpubmed(?:\.ncbi\.nlm\.nih\.gov)?\/)(?=\d)/g, "pmid:")
@@ -88,22 +90,21 @@ export function idText(text: string): string {
 
 /** An item's DOI, PMID and PMCID, as idText() writes them. */
 function itemIds(csl: CslItem): string[] {
-  const doi = /10\.\d{4}\S+/.exec(idText(csl.DOI ?? ""))?.[0];
+  const doi = /10\.\d{4}\S+/.exec(bareDoi(csl).toLowerCase())?.[0];
   const pmid = /\d+/.exec(csl.PMID ?? "")?.[0];
   const pmcid = /\d+/.exec(csl.PMCID ?? "")?.[0];
   return [doi, pmid && `pmid:${pmid}`, pmcid && `pmc${pmcid}`].filter((id) => !!id) as string[];
 }
 
+/** What may follow an ID in pasted text: a preprint's version, then a publisher's page name or the ID's end. */
+const AFTER_ID = /^(?:v\d+)?(?:[./](?:full|abstract|e?pdf|html?)\b|[./]?(?:[^\w./-]|$))/;
+
 /**
  * Whether text (from idText()) holds one of the entry's IDs whole: "10.1038/nature1234" isn't in
- * "10.1038/nature12345", nor a book's DOI in its chapter's. A preprint's version or a publisher's
- * "/full" may follow it.
+ * "10.1038/nature12345", nor a book's DOI in its chapter's.
  */
 export function hasId(entry: PickerEntry, text: string): boolean {
-  return entry.ids.some((id) => {
-    const at = text.indexOf(id);
-    return at !== -1 && /^(?:v\d+(?![a-z\d])|\.?(?:[^\w.-]|$))/.test(text.slice(at + id.length));
-  });
+  return entry.ids.some((id) => text.split(id).slice(1).some((after) => AFTER_ID.test(after)));
 }
 
 /**

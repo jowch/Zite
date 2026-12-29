@@ -142,15 +142,20 @@ export function decoded(text: string): string {
   }
 }
 
+/** The item's DOI alone, without the "doi:" or web address it may be saved with; "" if none. */
+export function bareDoi(csl: CslItem): string {
+  const raw = csl.DOI?.trim() ?? "";
+  const bare = raw.replace(/^(?:doi:\s*|https?:\/\/(?:www\.|dx\.)?doi\.org\/)/i, "");
+  // A DOI saved as a web address may be percent-encoded, and a "?" or "#" that isn't ends it.
+  return /^https?:/i.test(raw) ? decoded(bare.replace(/[?#].*$/, "")) : bare;
+}
+
 /**
  * Where the bibliography's "Article" link goes: the DOI resolver when the item has a DOI, else its
  * URL if that is http(s), else nowhere. The title is the full DOI or URL, shown on hover.
  */
 export function articleLink(csl: CslItem): { href: string; title: string } | null {
-  const raw = csl.DOI?.trim() ?? "";
-  const bare = raw.replace(/^(?:doi:\s*|https?:\/\/(?:www\.|dx\.)?doi\.org\/)/i, "");
-  // A DOI saved as a web address may be percent-encoded, and a "?" or "#" that isn't ends it.
-  const doi = /^https?:/i.test(raw) ? decoded(bare.replace(/[?#].*$/, "")) : bare;
+  const doi = bareDoi(csl);
   // Old DOIs can hold "#" and "?", which encodeURI leaves alone.
   if (doi) return { href: `https://doi.org/${encodeURI(doi).replace(/[?#]/g, encodeURIComponent)}`, title: `doi:${doi}` };
   const url = csl.URL?.trim();

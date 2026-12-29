@@ -83,7 +83,11 @@ test("a DOI, PMID or PMCID finds its paper however it is pasted", () => {
     "https://doi.org/10.1101/2020.01.02.1234",
     "www.doi.org/10.1101%2F2020.01.02.1234?utm_source=x#top",
     "https://www.biorxiv.org/content/10.1101/2020.01.02.1234v2.full",
+    "https://www.biorxiv.org/content/10.1101/2020.01.02.1234.full.pdf",
     "https://example.org/doi/10.1101/2020.01.02.1234/full",
+    "https://example.org/content/pdf/10.1101/2020.01.02.1234.pdf",
+    "A 50% rise. https://doi.org/10.1101%2F2020.01.02.1234",
+    "10.1101/2020.01.02.12345 and 10.1101/2020.01.02.1234",
     "https://journals.example.org/article?id=10.1101/2020.01.02.1234&type=printable",
     "[10.1101/2020.01.02.1234](https://doi.org/10.1101/2020.01.02.1234)",
     "Lee A. One. bioRxiv (2020). https://doi.org/10.1101/2020.01.02.1234. PMID: 1; PMCID: PMC2.",
@@ -110,6 +114,7 @@ test("an ID matches whole, never as part of another paper's", () => {
     "10.1101/2020.01.02.1234.5",
     "10.1101/2020.01.02.1234-5",
     "10.1101/2020.01.02.1234v2a",
+    "10.1101/2020.01.02.1234/chapter-3",
     "3426584",
     "PMID: 342658441",
     "PMC83716051",
@@ -121,7 +126,7 @@ test("an ID matches whole, never as part of another paper's", () => {
 
 test("DOIs keep their odd characters, and may be saved as a link", () => {
   const DOI = "10.1002/(SICI)1521-3773(19980420)37:7<988::AID-ANIE988>3.0.CO;2-#";
-  for (const saved of [DOI, `https://doi.org/${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}`]) {
+  for (const saved of [DOI, `doi:${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}?utm_source=x`]) {
     const old = toEntry(item("FFFFFFFF", { title: "Two", DOI: saved }), null);
     for (const query of [DOI, `doi:${DOI}`, `https://doi.org/${encodeURIComponent(DOI)}`]) assert.deepEqual(found(query, old), ["FFFFFFFF"], query);
   }
