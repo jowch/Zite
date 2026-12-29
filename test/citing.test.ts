@@ -104,3 +104,13 @@ test("relocate follows a citation that moved, and gives up when it can't tell wh
   const same = citationAt(`${A}\n${A}`, 0)!;
   assert.equal(relocate(`${A}\n${A}\nMore.`, same), null, "two lines alike");
 });
+
+test("removing every link takes the marks and brackets that held only the citation", () => {
+  const without = (text: string) => edited(text, text.indexOf(A) + 3, () => []);
+  assert.equal(without(`One **${A}** two`), "One two");
+  assert.equal(without(`One (*${A}*).`), "One.");
+  assert.equal(without(`One\n\n**${A}**\n\ntwo`), "One\n\n\n\ntwo");
+  assert.equal(without(A), "");
+  assert.equal(without(`One (see ${A}) two`), "One (see) two");
+  assert.equal(without(`One **bold ${A}** two`), "One **bold** two");
+});

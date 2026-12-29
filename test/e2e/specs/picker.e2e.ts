@@ -316,12 +316,18 @@ describe("Citation picker", function () {
     });
 
     it("takes the citation out when every paper is removed", async function () {
-      await citeAt(NOTE, NOTE.indexOf(WATSON));
-      for (let i = 0; i < 4; i++) await browser.keys("Backspace");
-      expect(await suggestions()).toEqual(["Remove this citation"]);
-      await browser.keys("Enter");
-      await closed();
-      expect(await noteText()).toBe("Models learn structure, as shown.\n");
+      for (const [text, after] of [
+        [NOTE, "Models learn structure, as shown.\n"],
+        [`One **${WATSON}** two.\n`, "One two.\n"],
+      ]) {
+        await citeAt(text, text.indexOf(WATSON));
+        const n = (await chips()).length;
+        for (let i = 0; i <= n; i++) await browser.keys("Backspace");
+        expect(await suggestions()).toEqual(["Remove this citation"]);
+        await browser.keys("Enter");
+        await closed();
+        expect(await noteText()).toBe(after);
+      }
     });
 
     it("follows a citation that moves while the picker is open, and leaves one that changes alone", async function () {

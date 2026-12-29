@@ -88,13 +88,20 @@ const NO_SPACE_AFTER = /(?:^|[\s([{|])[*_~=([{"'“‘«]*$/;
 /** What a space doesn't belong before: the end of the line, closing punctuation, or the end of bold and the like */
 const NO_SPACE_BEFORE = /^[*_~=|]*(?:$|[\n\r.,;:!?)\]}'"’”»…])|^[*_~=|]+[ \t]/;
 
+const WRAPPERS = new Set(["**", "__", "==", "~~", "()", "[]", "{}"]);
+
 /** The change that makes the citation hold these links, or null if it already does. */
 export function citationChange(text: string, open: OpenCitation, links: CitedLink[]): TextChange | null {
   const unchanged = links.length === open.links.length && links.every((l, i) => l.source === open.links[i].source);
   if (unchanged) return null;
   let { from, to } = open;
   if (!links.length) {
-    // Take one of the spaces around the citation too: "one [..] two" or "one [..]."
+    // Bold, brackets and the like that held only the citation go with it: "**[..]**" or "([..])"
+    while (WRAPPERS.has(text.slice(from - 1, from) + text.slice(to, to + 1))) {
+      from--;
+      to++;
+    }
+    // So does one of the spaces around it: "one [..] two" or "one [..]."
     const line = text.slice(text.lastIndexOf("\n", from - 1) + 1, from);
     const after = text.slice(to);
     if (NO_SPACE_AFTER.test(line) && /^[ \t]/.test(after)) to++;
