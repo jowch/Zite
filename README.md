@@ -13,7 +13,7 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 ### Cite as you type
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png" alt="Typing &quot;attention&quot; in the Cite picker lists matching Zotero items">
+  <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png" alt="The Cite picker with one paper added as a chip, and &quot;attention&quot; typed to find the next">
   <br>
   <em>Type a few words to find a paper in Zotero, press Enter to add it, and Enter again to cite it.</em>
 </p>
