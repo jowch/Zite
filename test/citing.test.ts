@@ -44,6 +44,7 @@ test("removing every link takes one space with it", () => {
   const none = () => [];
   assert.equal(edited(`One ${A}.`, 5, none), "One.");
   assert.equal(edited(`One ${A} two`, 5, none), "One two");
+  assert.equal(edited(`One ${A}[[Two]]`, 5, none), "One [[Two]]");
   assert.equal(edited(`${A} two`, 0, none), "two");
   assert.equal(edited(`- ${A}\n- b`, 3, none), "- \n- b");
   assert.equal(edited(`- ${A} two`, 3, none), "- two");

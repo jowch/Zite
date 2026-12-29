@@ -74,7 +74,7 @@ export function citationChange(text: string, open: OpenCitation, links: CitedLin
     const line = text.slice(text.lastIndexOf("\n", from - 1) + 1, from);
     const after = text[to] ?? "\n";
     if (/^$|[ \t]$/.test(line) && /[ \t]/.test(after)) to++;
-    else if (/[ \t]$/.test(line) && !/\s/.test(after) && !BLOCK_MARKERS.test(line)) from--;
+    else if (/[ \t]$/.test(line) && /[.,;:!?)\]}'"’”»…]/.test(after) && !BLOCK_MARKERS.test(line)) from--;
   }
   return { from, to, text: links.map((l) => l.source).join(" ") };
 }
