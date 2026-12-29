@@ -88,7 +88,23 @@ const NO_SPACE_AFTER = /(?:^|[\s([{|])[*_~=([{"'“‘«]*$/;
 /** What a space doesn't belong before: the end of the line, closing punctuation, or the end of bold and the like */
 const NO_SPACE_BEFORE = /^[*_~=|]*(?:$|[\n\r.,;:!?)\]}'"’”»…])|^[*_~=|]+[ \t]/;
 
-const WRAPPERS = new Set(["**", "__", "==", "~~", "()", "[]", "{}"]);
+/**
+ * The range with the brackets, bold and the like that hold only it, such as "(**[..]**)". Marks with a
+ * letter or digit on their other side are no pair, by Markdown's own rule: in "**a**[..]**b**", they
+ * belong to the text next to the link.
+ */
+function withWrappers(text: string, from: number, to: number): [number, number] {
+  for (;;) {
+    const [before, after] = [text.slice(0, from), text.slice(to)];
+    let n = ["()", "[]"].includes(before.slice(-1) + after.slice(0, 1)) ? 1 : 0;
+    if (/(?:^|[^\p{L}\p{N}*_~=])[*_~=]+$/u.test(before) && /^[*_~=]+(?:$|[^\p{L}\p{N}*_~=])/u.test(after)) {
+      while (/[*_~=]/.test(before.charAt(from - n - 1)) && before[from - n - 1] === after[n]) n++;
+    }
+    if (!n) return [from, to];
+    from -= n;
+    to += n;
+  }
+}
 
 /** The change that makes the citation hold these links, or null if it already does. */
 export function citationChange(text: string, open: OpenCitation, links: CitedLink[]): TextChange | null {
@@ -96,15 +112,8 @@ export function citationChange(text: string, open: OpenCitation, links: CitedLin
   if (unchanged) return null;
   let { from, to } = open;
   if (!links.length) {
-    // Bold, brackets and the like that held only the citation go with it: "**[..]**" or "([..])".
-    // Not in "**a**[..]**b**", where they belong to the text next to it.
-    let around = 0;
-    while (WRAPPERS.has(text.slice(from - around - 1, from - around) + text.slice(to + around, to + around + 1))) around++;
-    if (/(?:^|\s)$/.test(text.slice(0, from - around)) && !/^[\p{L}\p{N}]/u.test(text.slice(to + around))) {
-      from -= around;
-      to += around;
-    }
-    // So does one of the spaces around it: "one [..] two" or "one [..]."
+    [from, to] = withWrappers(text, from, to);
+    // Take one of the spaces around it too: "one [..] two" or "one [..]."
     const line = text.slice(text.lastIndexOf("\n", from - 1) + 1, from);
     const after = text.slice(to);
     if (NO_SPACE_AFTER.test(line) && /^[ \t]/.test(after)) to++;
