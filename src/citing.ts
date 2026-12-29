@@ -96,10 +96,13 @@ export function citationChange(text: string, open: OpenCitation, links: CitedLin
   if (unchanged) return null;
   let { from, to } = open;
   if (!links.length) {
-    // Bold, brackets and the like that held only the citation go with it: "**[..]**" or "([..])"
-    while (WRAPPERS.has(text.slice(from - 1, from) + text.slice(to, to + 1))) {
-      from--;
-      to++;
+    // Bold, brackets and the like that held only the citation go with it: "**[..]**" or "([..])".
+    // Not in "**a**[..]**b**", where they belong to the text next to it.
+    let around = 0;
+    while (WRAPPERS.has(text.slice(from - around - 1, from - around) + text.slice(to + around, to + around + 1))) around++;
+    if (/(?:^|\s)$/.test(text.slice(0, from - around)) && !/^[\p{L}\p{N}]/u.test(text.slice(to + around))) {
+      from -= around;
+      to += around;
     }
     // So does one of the spaces around it: "one [..] two" or "one [..]."
     const line = text.slice(text.lastIndexOf("\n", from - 1) + 1, from);

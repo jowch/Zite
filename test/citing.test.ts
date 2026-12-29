@@ -113,4 +113,6 @@ test("removing every link takes the marks and brackets that held only the citati
   assert.equal(without(A), "");
   assert.equal(without(`One (see ${A}) two`), "One (see) two");
   assert.equal(without(`One **bold ${A}** two`), "One **bold** two");
+  assert.equal(without(`**a**${A}*b*`), "**a***b*");
+  assert.equal(without(`==a==${A}==b==`), "==a====b==");
 });
