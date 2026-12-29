@@ -7,7 +7,7 @@ import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 export interface Haystack {
   /** Folded words, then those spelled out another way ("mueller") */
   words: string;
-  /** Words without their apostrophes and hyphens ("obrien" for O'Brien), matched only from their start */
+  /** Words without their apostrophes and hyphens ("obrien" for O'Brien), from each of their parts on, matched only from the start */
   joined: string;
 }
 
@@ -72,7 +72,12 @@ export function haystack(text: string): Haystack {
     for (const w of more) known.add(w);
     return more.join(" ");
   };
-  return { words: ` ${words} ${added(special)} `, joined: ` ${added(special.replace(JOINERS, ""))} ` };
+  // "Smith-O'Brien" gives smithobrien and obrien. Five parts at most, so that a long chain stays small.
+  const joined = special.split(" ").flatMap((w) => {
+    const parts = w.split(JOINERS).filter(Boolean);
+    return parts.slice(0, -1).map((_, i) => parts.slice(i, i + 5).join(""));
+  });
+  return { words: ` ${words} ${added(special)} `, joined: ` ${added(joined.join(" "))} ` };
 }
 
 /**
@@ -207,6 +212,12 @@ export function matchRanges(text: string, query: string): [number, number][] {
   const forms = (spelled.some((f) => f.length > 1) ? SPELLINGS : [""]).map((_, i) => new Map(different.map((l, k) => [l, (spelled[k][i] ?? spelled[k][0]) || " "])));
   const joiners = different.filter((l) => l.replace(JOINERS, "") === "");
   const joined = joiners.length ? forms.map((form) => new Map([...form, ...joiners.map((l) => [l, ""] as const)])) : [];
+  const partStarts = new Set<number>();
+  let offset = 0;
+  for (const [i, letter] of letters.entries()) {
+    if (i === 0 || forms[0].get(letters[i - 1]) === " ") partStarts.add(offset);
+    offset += letter.length;
+  }
   const ranges: [number, number][] = [];
   for (const form of [...forms, ...joined]) {
     let folded = "";
@@ -224,7 +235,8 @@ export function matchRanges(text: string, query: string): [number, number][] {
     }
     for (const w of words.flat()) {
       for (let at = folded.indexOf(w); at !== -1; at = folded.indexOf(w, at + 1)) {
-        if (joined.includes(form) && at > 0 && folded[at - 1] !== " ") continue;
+        // As in haystack(), joined parts match only from the start of one.
+        if (joined.includes(form) && !partStarts.has(starts[at])) continue;
         ranges.push([starts[at], ends[at + w.length - 1]]);
       }
     }

@@ -81,12 +81,15 @@ test("a query with a name both with and without its accent finds the spelled-out
   for (const query of ["muller müller", "müller muller"]) assert.notEqual(byAuthor("Mueller", query), null, query);
 });
 
-test("a word joined across hyphens matches only from its start", () => {
+test("a word joined across hyphens matches only from the start of a part", () => {
   const history = toEntry(item("PPPPPPPP", { title: "Labour history, 1920-1945" }), null);
   assert.deepEqual(search([history], "history 2019"), []);
   assert.deepEqual(matchRanges("Labour history, 1920-1945", "2019"), []);
   assert.equal(byAuthor("ʿAbd al-Raḥmān", "alrahman"), "al-Raḥmān");
   assert.equal(byAuthor("O'Brien", "obri"), "O'Bri");
+  assert.equal(byAuthor("Smith-O'Brien", "obrien"), "O'Brien");
+  assert.equal(byAuthor("Al-Sa'di", "al-sadi"), "Al|Sa'di");
+  assert.equal(byAuthor("O'Neill-Smith", "neillsmith"), "Neill-Smith");
 });
 
 test("a name typed another way ranks as a whole word", () => {
