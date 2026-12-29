@@ -77,6 +77,18 @@ test("apostrophes, hyphens and spaces in a name are optional", () => {
   for (const query of ["vandijk", "van dijk", "van-dijk"]) assert.notEqual(byAuthor("van Dijk", query), null, query);
 });
 
+test("a query with a name both with and without its accent finds the spelled-out one", () => {
+  for (const query of ["muller müller", "müller muller"]) assert.notEqual(byAuthor("Mueller", query), null, query);
+});
+
+test("a word joined across hyphens matches only from its start", () => {
+  const history = toEntry(item("PPPPPPPP", { title: "Labour history, 1920-1945" }), null);
+  assert.deepEqual(search([history], "history 2019"), []);
+  assert.deepEqual(matchRanges("Labour history, 1920-1945", "2019"), []);
+  assert.equal(byAuthor("ʿAbd al-Raḥmān", "alrahman"), "al-Raḥmān");
+  assert.equal(byAuthor("O'Brien", "obri"), "O'Bri");
+});
+
 test("a name typed another way ranks as a whole word", () => {
   const mueller = toEntry(item("MMMMMMMM", { title: "Seven", author: [{ family: "Müller" }] }), null, "2020-01-01T00:00:00Z");
   const start = toEntry(item("NNNNNNNN", { title: "Muellerian ducts" }), null, "2026-01-01T00:00:00Z");

@@ -3,6 +3,14 @@ import type { ItemRef } from "./citations.ts";
 import { type CslItem, type ZoteroItem, bareDoi, decoded, linkText, year } from "./csl.ts";
 import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 
+/** Text as query words are looked for in it. Both lists are padded with spaces. */
+export interface Haystack {
+  /** Folded words, then those spelled out another way ("mueller") */
+  words: string;
+  /** Words without their apostrophes and hyphens ("obrien" for O'Brien), matched only from their start */
+  joined: string;
+}
+
 export interface PickerEntry {
   ref: ItemRef;
   /** Group name, or null for the personal library */
@@ -15,8 +23,8 @@ export interface PickerEntry {
   meta: string;
   /** Text of the citation link the picker inserts */
   linkText: string;
-  /** Title, authors, editors, journal and year, from haystack() */
-  haystack: string;
+  /** Title, authors, editors, journal and year */
+  haystack: Haystack;
   /** DOI, PMID and PMCID, as idText() writes them */
   ids: string[];
   /** ISO time from Zotero, used to break ties so recently edited items come first */
@@ -53,25 +61,35 @@ function foldSpellings(text: string): string[] {
   return SPELLINGS.map((letters) => fold(composed.replace(/[äöüøå]/g, (c) => (letters.includes(c) ? SPELLED_OUT[c] : c))));
 }
 
-/**
- * Text as query words are looked for in it: its folded words, then the other ways to type them,
- * spelled out ("mueller") and without apostrophes and hyphens ("obrien" for O'Brien), padded with spaces.
- */
-export function haystack(text: string): string {
+export function haystack(text: string): Haystack {
   const words = fold(text);
   // Few words can be typed another way, and folding only those keeps loading a big library quick.
   const special = text.split(/\s+/).filter((w) => /['`\-\u0080-\uffff]/.test(w)).join(" ");
-  if (!special) return ` ${words} `;
+  if (!special) return { words: ` ${words} `, joined: "" };
   const known = new Set(words.split(" "));
-  const others = [special, special.replace(JOINERS, "")].flatMap(foldSpellings).flatMap((form) => form.split(" "));
-  return ` ${[words, ...new Set(others.filter((w) => !known.has(w)))].join(" ")} `;
+  const added = (from: string) => {
+    const more = [...new Set(foldSpellings(from).flatMap((form) => form.split(" ")))].filter((w) => !known.has(w));
+    for (const w of more) known.add(w);
+    return more.join(" ");
+  };
+  return { words: ` ${words} ${added(special)} `, joined: ` ${added(special.replace(JOINERS, ""))} ` };
+}
+
+/**
+ * How well a query word, in any of its forms, matches: 2 for a whole word, 1 for the start of one,
+ * 0 for a part inside one, and null for no match.
+ */
+export function wordScore({ words, joined }: Haystack, forms: string[]): number | null {
+  if (forms.some((w) => words.includes(` ${w} `) || joined.includes(` ${w} `))) return 2;
+  if (forms.some((w) => words.includes(` ${w}`) || joined.includes(` ${w}`))) return 1;
+  return forms.some((w) => words.includes(w)) ? 0 : null;
 }
 
 /** The query's words, each with the forms any of which matches it: "Müller" is muller or mueller. */
 export function queryWords(query: string): string[][] {
   const [first, ...others] = foldSpellings(query).map((form) => form.split(" "));
   const words = new Map<string, string[]>();
-  for (const [i, w] of first.entries()) if (w) words.set(w, [...new Set([w, ...others.map((form) => form[i])])]);
+  for (const [i, w] of first.entries()) if (w) words.set(w, [...new Set([...(words.get(w) ?? [w]), ...others.map((form) => form[i])])]);
   return [...words.values()];
 }
 
@@ -88,8 +106,8 @@ export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: stri
   const more = authors.length > 3 ? " et al." : "";
   const container = plainRichText(csl["container-title"] ?? "");
   const meta = [names.join(", ") + more, container, year(csl)].filter(Boolean).join(" · ");
-  // Hyphens for a surname's spaces, so that "vandijk" finds van Dijk too.
-  const people = [...authors, ...(csl.editor ?? [])].map((n) => [n.family?.replace(/\s+/g, "-"), n.given, n.literal].filter(Boolean).join(" "));
+  // A surname with spaces is added with hyphens too, so that "vandijk" finds van Dijk.
+  const people = [...authors, ...(csl.editor ?? [])].map((n) => [n.family, n.family?.includes(" ") && n.family.replace(/\s+/g, "-"), n.given, n.literal].filter(Boolean).join(" "));
   const fields = [
     title,
     ...people,
@@ -163,9 +181,9 @@ export function search(entries: Iterable<PickerEntry>, query: string, limit = 50
     }
     let score = 0;
     for (const forms of words) {
-      if (forms.some((w) => entry.haystack.includes(` ${w} `))) score += 2;
-      else if (forms.some((w) => entry.haystack.includes(` ${w}`))) score += 1;
-      else if (!forms.some((w) => entry.haystack.includes(w))) continue outer;
+      const found = wordScore(entry.haystack, forms);
+      if (found === null) continue outer;
+      score += found;
     }
     hits.push({ entry, score });
   }
@@ -181,16 +199,16 @@ export function search(entries: Iterable<PickerEntry>, query: string, limit = 50
 export function matchRanges(text: string, query: string): [number, number][] {
   const words = queryWords(query);
   if (!words.length) return [];
-  // Fold letter by letter (with its accents), once for each form in haystack() that differs here,
+  // Fold letter by letter (with its accents), once for each way a word can be typed,
   // remembering which letter each folded character came from.
   const letters = text.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
   const different = [...new Set(letters)];
   const spelled = different.map(foldSpellings);
   const forms = (spelled.some((f) => f.length > 1) ? SPELLINGS : [""]).map((_, i) => new Map(different.map((l, k) => [l, (spelled[k][i] ?? spelled[k][0]) || " "])));
   const joiners = different.filter((l) => l.replace(JOINERS, "") === "");
-  if (joiners.length) forms.push(...forms.map((form) => new Map([...form, ...joiners.map((l) => [l, ""] as const)])));
+  const joined = joiners.length ? forms.map((form) => new Map([...form, ...joiners.map((l) => [l, ""] as const)])) : [];
   const ranges: [number, number][] = [];
-  for (const form of forms) {
+  for (const form of [...forms, ...joined]) {
     let folded = "";
     const starts: number[] = [];
     const ends: number[] = [];
@@ -205,7 +223,10 @@ export function matchRanges(text: string, query: string): [number, number][] {
       i += letter.length;
     }
     for (const w of words.flat()) {
-      for (let at = folded.indexOf(w); at !== -1; at = folded.indexOf(w, at + 1)) ranges.push([starts[at], ends[at + w.length - 1]]);
+      for (let at = folded.indexOf(w); at !== -1; at = folded.indexOf(w, at + 1)) {
+        if (joined.includes(form) && at > 0 && folded[at - 1] !== " ") continue;
+        ranges.push([starts[at], ends[at + w.length - 1]]);
+      }
     }
   }
   ranges.sort((a, b) => a[0] - b[0]);
