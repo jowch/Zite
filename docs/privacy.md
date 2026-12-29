@@ -1,10 +1,33 @@
 # Privacy in detail
 
-What Zite reads, sends and keeps. The [README](../README.md#privacy) has the short version.
+What Zite sends, saves and reads. Zite has no telemetry and sends nothing over the internet beyond what's listed here.
 
-- **Network:** Zite talks to Zotero's local API at `http://localhost:23119`, on your own computer, to search your libraries and format citations. Only if you add a Zotero API key does it also read your library from Zotero's web API at `https://api.zotero.org`, sending the key with each request, when the Zotero app isn't running, and for formatted references for a short while after Zotero starts or stalls (or always, on a phone or tablet or with **Zotero web only**). Even while the Zotero app is running, Zite sends the key to `https://api.zotero.org` to check whose it is, so that it knows whether the app is signed in to the same account. While reading from the web it also downloads your citation style's file from `https://www.zotero.org/styles/` once per session, to tell whether it's a footnote style. **Sign in with Zotero** talks to `https://www.zotero.org/oauth` only when you click it, to create your key, and signing out or signing in again asks `https://api.zotero.org` to revoke that key. It sends nothing else over the internet and has no telemetry. A bibliography entry's Article link (its DOI or URL) opens in your browser only when you click it. Zotero itself downloads a citation style it doesn't have from zotero.org: Zotero 10 installs it the first time, and Zotero 11 keeps only a temporary copy and downloads it again as needed.
-- **API key:** Obsidian keeps it in its secret storage on this device, not in Zite's settings file.
-- **Stored on this device:** to search as you type, Zite keeps a copy of your libraries' titles, authors, journals, years, DOIs, PMIDs and PMCIDs, and the text, comments, tags and pages of your highlights, in Obsidian's own storage (IndexedDB) on this device. It's outside your vault, so a synced vault doesn't carry it; **Reload citations from Zotero** clears and refills it.
-- **Files shared from a phone or tablet:** Export to Word puts the file for the share sheet in Zite's plugin folder, inside your vault. Zite deletes it the next time it starts, once the file is a day old.
-- **Files outside your vault:** to show image annotations, Zite reads the picture Zotero saved for that annotation in its data directory (`~/Zotero/cache/` by default). Zotero's local API doesn't serve these pictures, so Zite reads Zotero's copy. It reads nothing else there and writes nothing. Turn off **Show image highlights** and it reads no files outside your vault.
-- **macOS clipboard:** on macOS, **Copy with citations** also adds copies of the note in the forms Safari and Firefox read. Obsidian can't add those forms to the clipboard itself, so Zite runs the system's `osascript` and hands it the data directly; it writes no files. It leaves the clipboard alone if its text has changed since Zite's copy.
+## What Zite connects to
+
+- **The Zotero app** (`http://localhost:23119`, on your own computer), to search your libraries and format citations.
+- **Zotero's web API** (`https://api.zotero.org`), only if you sign in or add an API key. Every request includes your key. Zite uses it:
+  - to read your library when the Zotero app isn't running, or always on a phone or tablet or with **Zotero web only**.
+  - to format references at those times, and for a short while after the Zotero app starts or stalls.
+  - to check which account the key belongs to, even while the Zotero app is running, so that it knows whether the app is signed in to the same one.
+  - to revoke a key it created, when you sign out or sign in again.
+- **`https://www.zotero.org/oauth`**, only when you click **Sign in with Zotero**, to create your key.
+- **`https://www.zotero.org/styles/`**, while reading from zotero.org. Zite downloads your citation style's file once per session, to tell whether it's a footnote style.
+
+Two related connections aren't made by Zite:
+
+- Your browser opens a bibliography entry's Article link (its DOI or URL) when you click it.
+- The Zotero app downloads citation styles it doesn't have from zotero.org. Zotero 10 installs each one. Zotero 11 keeps a temporary copy and downloads it again as needed.
+
+## What Zite saves on your device
+
+- **Your API key,** in Obsidian's secret storage, not in Zite's settings file.
+- **A copy of your library, for searching,** in Obsidian's own storage (IndexedDB). It holds each paper's title, authors, journal, year, DOI, PMID and PMCID, and each highlight's text, comment, tags and page. It's outside your vault, so syncing the vault doesn't carry it. **Reload citations from Zotero** clears it and loads it again.
+- **Exports from the share sheet.** When **Export to Word** opens the share sheet on a phone or tablet, the file is saved in Zite's plugin folder, inside your vault. Zite deletes it when it starts, once the file is a day old.
+
+## What Zite reads outside your vault
+
+To show image annotations, Zite reads the pictures Zotero saves in its data directory (`~/Zotero/cache/` by default), because Zotero's local API doesn't provide them. It reads nothing else there and never writes there. If you turn off **Show image highlights**, Zite reads no files outside your vault.
+
+## The macOS clipboard
+
+Safari and Firefox need citations in forms that Obsidian can't put on the clipboard. So on macOS, **Copy with citations** runs the system's `osascript` to add them. Zite passes it the data directly and writes no files. If the clipboard's text has changed since Zite's copy, it leaves the clipboard alone.
