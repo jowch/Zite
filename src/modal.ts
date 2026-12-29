@@ -2,7 +2,7 @@ import { App, Editor, Notice, SuggestModal, renderMatches, setIcon } from "obsid
 import { type AnnotationInfo, annotationSummary, linkPage } from "./annotations.ts";
 import { ChipRow } from "./chips.ts";
 import { itemId } from "./citations.ts";
-import { type CitedLink, type OpenCitation, citationAt, citationChange, newLink } from "./citing.ts";
+import { type CitedLink, type OpenCitation, citationAt, citationChange, newLink, relocate } from "./citing.ts";
 import { ZoteroError } from "./csl.ts";
 import { type Mark, type Segment, highlightRuns } from "./richtext.ts";
 import { type PickerEntry, hasId, idText, matchRanges } from "./search.ts";
@@ -82,7 +82,6 @@ export class CitationModal extends SuggestModal<Suggestion> {
       createDiv(),
       this.inputEl,
       [...(this.editing?.links ?? [])],
-      this.editing?.at ?? 0,
       (link) => linkPage(link, (ref) => this.index.highlight(ref)),
       () => this.inputEl.dispatchEvent(new Event("input")),
     );
@@ -119,6 +118,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
 
   onOpen(): void {
     void super.onOpen();
+    this.chips.draw();
     // Search what is cached, and pick up anything changed in Zotero since. When the results for the
     // query on screen change (a fill going along, or the sync landing), show them, keeping the one
     // the user arrowed to selected.
@@ -238,7 +238,8 @@ export class CitationModal extends SuggestModal<Suggestion> {
   /** A paper or highlight joins the chips and the search goes on; only the "done" row closes the picker. */
   selectSuggestion(suggestion: Suggestion, evt: MouseEvent | KeyboardEvent): void {
     if (suggestion.kind === "done") {
-      super.selectSuggestion(suggestion, evt);
+      // The row takes the results' place as soon as one is added, so not for a held Enter or a double click.
+      if (!("repeat" in evt ? evt.repeat : evt.detail > 1)) super.selectSuggestion(suggestion, evt);
       return;
     }
     this.inputEl.value = "";
@@ -259,12 +260,12 @@ export class CitationModal extends SuggestModal<Suggestion> {
       return;
     }
     const text = editor.getValue();
-    // Sync or another pane can change the note while the picker is open.
-    if (text.slice(editing.from, editing.to) !== editing.source) {
-      new Notice("The note changed while you were citing, so this citation was left as it was. Run Cite again.");
+    const now = relocate(text, editing);
+    if (!now) {
+      new Notice("This citation changed in the note while you were citing, so Zite left it as it is. Run Cite again.");
       return;
     }
-    const change = citationChange(text, editing, links);
+    const change = citationChange(text, now, links);
     if (!change) return;
     editor.replaceRange(change.text, editor.offsetToPos(change.from), editor.offsetToPos(change.to));
     editor.setCursor(editor.offsetToPos(change.from + change.text.length));

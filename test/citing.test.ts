@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type CitedLink, citationAt, citationChange, newLink, sameTarget } from "../src/citing.ts";
+import { type CitedLink, citationAt, citationChange, newLink, relocate, sameTarget } from "../src/citing.ts";
 
 const A = "[Lee, 2019, p. 12](zotero://select/library/items/UJJS8NPL)";
 const B = "[my \\[own\\] words](zotero://select/groups/4473385/items/ABCD1234?annotation=HLFOLD01)";
 const C = "[Kim, 2020](zotero://select/library/items/L4XYR7PD)";
 const NEW = newLink({ groupId: null, key: "NEWPAPER" }, undefined, "Ng [x], 2021");
 
-/** The text after the citation at the offset gets the links that edit returns */
+/** The text once the citation at the offset has the links that edit returns */
 function edited(text: string, offset: number, edit: (links: CitedLink[]) => CitedLink[]): string {
   const open = citationAt(text, offset)!;
   const change = citationChange(text, open, edit([...open.links]));
@@ -26,11 +26,6 @@ test("citationAt finds the citation that a link written there would join", () =>
   assert.equal(citationAt(text, text.indexOf(C) - 1), null, "a line break in between");
   assert.equal(citationAt(text, text.length)?.links.length, 1);
   assert.equal(citationAt("```\n" + A + "\n```", 10), null, "code");
-});
-
-test("citationAt says where among the links the cursor is", () => {
-  const text = `${A} ${B}`;
-  assert.deepEqual([0, 5, A.length, A.length + 1, A.length + 5, text.length].map((o) => citationAt(text, o)?.at), [0, 1, 1, 1, 2, 2]);
 });
 
 test("the links that stay keep their exact source", () => {
@@ -53,6 +48,8 @@ test("removing every link takes one space with it", () => {
   assert.equal(edited(`- ${A}\n- b`, 3, none), "- \n- b");
   assert.equal(edited(`- ${A} two`, 3, none), "- two");
   assert.equal(edited(A, 0, none), "");
+  // The space after a list, task, heading or quote marker stays.
+  for (const mark of ["- ", "12. ", "- [ ] ", "## ", "> ", "> * "]) assert.equal(edited(`a\n${mark}${A}, so`, mark.length + 4, none), `a\n${mark}, so`);
 });
 
 test("a paper and its highlight are different targets", () => {
@@ -60,4 +57,12 @@ test("a paper and its highlight are different targets", () => {
   assert.ok(sameTarget(newLink(item, undefined, "a"), newLink(item, undefined, "b")));
   assert.ok(!sameTarget(newLink(item, undefined, "a"), newLink(item, "HLFOLD01", "a")));
   assert.ok(!sameTarget(newLink(item, undefined, "a"), newLink({ ...item, groupId: "1" }, undefined, "a")));
+});
+
+test("relocate follows a citation that moved, if it's the only one like it", () => {
+  const open = citationAt(`See ${A} ${B}.`, 6)!;
+  const moved = `New. See ${A} ${B}.`;
+  assert.equal(relocate(moved, open)?.from, moved.indexOf(A));
+  assert.equal(relocate(`New. See ${A}.`, open), null);
+  assert.equal(relocate(`${A} ${B}, ${A} ${B}`, open), null);
 });

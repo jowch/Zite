@@ -269,15 +269,36 @@ describe("Citation picker", function () {
       expect(await noteText()).toBe("Models learn structure, as shown.\n");
     });
 
-    it("leaves a citation alone that changed while the picker was open", async function () {
-      await citeAt(NOTE, NOTE.indexOf(WATSON));
-      await browser.keys("Backspace");
-      await browser.keys("Backspace");
-      await browser.executeObsidian(({ app, obsidian }) => app.workspace.getActiveViewOfType(obsidian.MarkdownView)!.editor.replaceRange("New. ", { line: 0, ch: 0 }));
+    it("follows a citation that moves while the picker is open, and leaves one that changes alone", async function () {
+      const insert = (text: string, ch: number) =>
+        browser.executeObsidian(({ app, obsidian }, text, ch) => app.workspace.getActiveViewOfType(obsidian.MarkdownView)!.editor.replaceRange(text, { line: 0, ch }), text, ch);
+      for (const [text, ch, after] of [
+        ["New. ", 0, `New. Models learn structure ${WATSON} ${SHANNON}, as shown.\n`],
+        ["x", NOTE.indexOf(WATSON) + 1, NOTE.replace("[Watson", "[xWatson")],
+      ] as const) {
+        await citeAt(NOTE, NOTE.indexOf(WATSON));
+        await browser.keys("Backspace");
+        await browser.keys("Backspace");
+        await insert(text, ch);
+        await browser.keys("Enter");
+        await closed();
+        expect(await noteText()).toBe(after);
+      }
+      expect(await notices()).toContain("This citation changed in the note");
+    });
+
+    it("doesn't cite on a double click or a held key", async function () {
+      await citeAt("DNA.\n", 3);
+      await search("molecular structure watson");
+      await $(".suggestion-item:first-child").doubleClick();
+      expect(await chips()).toEqual(["Watson, Nature, 1953"]);
+      const hold = (key: string, code: number) =>
+        browser.sendCommand("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: key, windowsVirtualKeyCode: code, autoRepeat: true });
+      await hold("Enter", 13);
+      await hold("Backspace", 8);
+      expect(await chips()).toEqual(["Watson, Nature, 1953"]);
       await browser.keys("Enter");
       await closed();
-      expect(await noteText()).toBe(`New. ${NOTE}`);
-      expect(await notices()).toContain("The note changed while you were citing");
     });
   });
 });

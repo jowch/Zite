@@ -11,13 +11,13 @@ const DRAG_START = 5;
 export class ChipRow {
   /** The chip picked with the arrow keys, or -1 */
   private picked = -1;
+  /** Ends the press on a chip that is under way, if any */
+  private pressed: AbortController | null = null;
 
   constructor(
     readonly el: HTMLElement,
     private input: HTMLInputElement,
     readonly links: CitedLink[],
-    /** Where the next link goes */
-    private at: number,
     /** The page a link's highlight is on, if known */
     private page: (link: CitedLink) => string | undefined,
     private onChange: () => void,
@@ -31,17 +31,16 @@ export class ChipRow {
     input.addEventListener("input", () => {
       if (input.value && this.picked >= 0) this.pick(-1);
     });
-    this.draw();
   }
 
   has(link: CitedLink): boolean {
     return this.links.some((l) => sameTarget(l, link));
   }
 
-  /** Adds a link; one that's already there stays where it is. */
+  /** Adds a link at the end; one that's already there stays where it is. */
   add(link: CitedLink): void {
     if (this.has(link)) return;
-    this.links.splice(this.at++, 0, link);
+    this.links.push(link);
     this.changed(-1);
   }
 
@@ -50,16 +49,18 @@ export class ChipRow {
     const last = this.links.length - 1;
     if (last < 0 || e.ctrlKey || e.metaKey || e.altKey) return false;
     const i = this.picked;
-    const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    const right = this.isRtl() ? -1 : 1;
+    const step = e.key === "ArrowLeft" ? -right : e.key === "ArrowRight" ? right : 0;
     if (step && e.shiftKey) {
       if (i >= 0 && this.links[i + step]) this.move(i, i + step);
     } else if (step) {
       if (i < 0) this.pick(step < 0 ? last : -1);
       else this.pick(i + step > last ? -1 : Math.max(0, i + step));
     } else if (e.key === "Backspace" || (e.key === "Delete" && i >= 0)) {
-      // The first Backspace only picks the last chip, so holding the key to clear the search is safe.
+      // The first Backspace only picks the last chip. Holding the key, as to clear the search, does no more.
+      if (e.repeat) return true;
       if (i >= 0) this.remove(i);
-      else if (!e.repeat) this.pick(last);
+      else this.pick(last);
     } else {
       return false;
     }
@@ -73,7 +74,6 @@ export class ChipRow {
 
   private remove(i: number): void {
     this.links.splice(i, 1);
-    if (i < this.at) this.at--;
     this.changed(Math.min(i, this.links.length - 1));
   }
 
@@ -87,7 +87,13 @@ export class ChipRow {
     this.draw();
   }
 
-  private draw(): void {
+  private isRtl(): boolean {
+    return getComputedStyle(this.el).direction === "rtl";
+  }
+
+  draw(): void {
+    this.pressed?.abort();
+    this.pressed = null;
     this.el.empty();
     this.el.toggle(this.links.length > 0);
     this.links.forEach((link, i) => {
@@ -106,47 +112,53 @@ export class ChipRow {
       chip.addEventListener("pointerdown", (e) => {
         // Keeps the focus, and a phone's keyboard, on the search box.
         e.preventDefault();
-        if (e.button === 0 && !remove.contains(e.target as Node)) this.press(i, chip, e);
+        if (e.button === 0 && !this.pressed && !remove.contains(e.target as Node)) this.press(i, chip, e);
       });
     });
+    // Many chips scroll, and then a vertical swipe has to scroll them rather than drag one.
+    const scrolls = this.el.scrollHeight > this.el.clientHeight;
+    this.el.toggleClass("is-scrolling", scrolls);
+    if (scrolls) this.el.children[this.picked < 0 ? this.links.length - 1 : this.picked].scrollIntoView({ block: "nearest" });
   }
 
   /**
    * A press on a chip picks it, or drags it by mouse or touch, the other chips making room as it
-   * goes. The row holds the pointer, since the chip itself moves in the page.
+   * goes. The row holds the pointer, since the chip itself moves in the page. Drawing the row again,
+   * which every end of a press does, ends the press.
    */
   private press(i: number, chip: HTMLElement, down: PointerEvent): void {
     const others = (Array.from(this.el.children) as HTMLElement[]).filter((c) => c !== chip);
+    const rtl = this.isRtl();
     let to = i;
     let dragging = false;
-    const over = new AbortController();
-    const { signal } = over;
+    this.pressed = new AbortController();
+    const { signal } = this.pressed;
+    const on = (type: "pointermove" | "pointerup" | "pointercancel", act: (e: PointerEvent) => void) =>
+      this.el.addEventListener(type, (e) => { if (e.pointerId === down.pointerId) act(e); }, { signal });
     this.el.setPointerCapture(down.pointerId);
-    this.el.addEventListener("pointermove", (e) => {
+    on("pointermove", (e) => {
       if (!dragging && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < DRAG_START) return;
-      if (!dragging) chip.addClass("is-dragged");
       dragging = true;
-      const gap = others.filter((c) => isBefore(c, e)).length;
+      chip.addClass("is-dragged");
+      const gap = others.filter((c) => isBefore(c, e, rtl)).length;
       if (gap === to) return;
       to = gap;
       this.el.insertBefore(chip, others[gap] ?? null);
-    }, { signal });
-    this.el.addEventListener("pointerup", () => {
-      over.abort();
+    });
+    on("pointerup", () => {
       if (to === i) this.pick(i);
       else this.move(i, to);
       this.input.focus();
-    }, { signal });
-    this.el.addEventListener("pointercancel", () => {
-      over.abort();
-      this.draw();
-    }, { signal });
+    });
+    on("pointercancel", () => this.draw());
   }
 }
 
 /** Whether the chip comes before the pointer, in reading order across the row's lines */
-function isBefore(chip: HTMLElement, pointer: PointerEvent): boolean {
+function isBefore(chip: HTMLElement, pointer: PointerEvent, rtl: boolean): boolean {
   const box = chip.getBoundingClientRect();
   if (pointer.clientY < box.top) return false;
-  return pointer.clientY > box.bottom || pointer.clientX > box.left + box.width / 2;
+  if (pointer.clientY > box.bottom) return true;
+  const middle = box.left + box.width / 2;
+  return rtl ? pointer.clientX < middle : pointer.clientX > middle;
 }
