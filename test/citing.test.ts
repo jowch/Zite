@@ -81,14 +81,18 @@ test("a paper and its highlight are different targets", () => {
   assert.ok(!sameTarget(newLink(item, undefined, "a"), newLink({ ...item, groupId: "1" }, undefined, "a")));
 });
 
-test("relocate follows a citation that moved, if it's the only one like it", () => {
+test("relocate follows a citation that moved, and gives up when it can't tell which it is", () => {
   const open = citationAt(`See ${A} ${B}.`, 6)!;
   const moved = `New. See ${A} ${B}.`;
   assert.equal(relocate(moved, open)?.from, moved.indexOf(A));
-  assert.equal(relocate(`New. See ${A}.`, open), null);
-  assert.equal(relocate(`${A} ${B}, ${A} ${B}`, open), null);
-  // The first of two alike was deleted, and the second is now where it was.
-  assert.equal(relocate(`${A}, end`, citationAt(`${A}, ${A}, end`, 3)!), null);
-  // The first of two alike changed: the other isn't it.
-  assert.equal(relocate(`First [x${A.slice(1)}. Second ${A}.`, citationAt(`First ${A}. Second ${A}.`, 8)!), null);
+  assert.equal(relocate(`New. See ${A}.`, open), null, "it changed");
+  assert.equal(relocate(`${A} ${B}, ${A} ${B}`, open), null, "there are two now");
+
+  const two = `First ${A}. Second ${A} ${C}.`;
+  const [first, second] = [citationAt(two, two.indexOf(A))!, citationAt(two, two.lastIndexOf(A))!];
+  const both = `New. ${two}`;
+  assert.equal(relocate(both, first)?.from, both.indexOf(A));
+  assert.equal(relocate(both, second)?.from, both.lastIndexOf(A));
+  assert.equal(relocate(`First [x${A.slice(1)}. Second ${A} ${C}.`, first), null, "the first of two changed");
+  assert.equal(relocate(`${A}, end`, citationAt(`${A}, ${A}, end`, 3)!), null, "the second is now where the first was");
 });

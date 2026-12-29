@@ -11,6 +11,8 @@ const DRAG_START = 5;
 export class ChipRow {
   /** The chip picked with the arrow keys, or -1 */
   private picked = -1;
+  /** The highlights' pages on screen */
+  private drawnPages = "";
   /** Ends the press on a chip that is under way, if any */
   private pressed: AbortController | null = null;
 
@@ -92,14 +94,19 @@ export class ChipRow {
     return getComputedStyle(this.el).direction === "rtl";
   }
 
-  /** Shows pages that have loaded since, unless a chip is being dragged. */
+  /** Shows pages that have loaded since. Drawing only then keeps a chip from being replaced mid-click. */
   refresh(): void {
-    if (!this.pressed) this.draw();
+    if (this.pages() !== this.drawnPages) this.draw();
+  }
+
+  private pages(): string {
+    return this.links.map((link) => this.page(link) ?? "").join("\n");
   }
 
   draw(): void {
     this.pressed?.abort();
     this.pressed = null;
+    this.drawnPages = this.pages();
     const top = this.el.scrollTop;
     this.el.empty();
     this.el.toggle(this.links.length > 0);

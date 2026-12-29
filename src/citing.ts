@@ -15,7 +15,8 @@ export interface OpenCitation {
   from: number;
   to: number;
   source: string;
-  /** How many times the note held this source, to tell whether it can be found again */
+  /** Which of the places the note held this source it was, and how many there were, to find it again */
+  nth: number;
   copies: number;
   links: CitedLink[];
 }
@@ -46,7 +47,8 @@ export function citationAt(text: string, offset: number, end = offset): OpenCita
     from: group.from,
     to: group.to,
     source,
-    copies: count(text, source),
+    nth: places(text, source).indexOf(group.from),
+    copies: places(text, source).length,
     links: group.links.map((l) => ({ item: l.item, annotation: l.annotation, text: l.text, source: text.slice(l.from, l.to) })),
   };
 }
@@ -57,19 +59,20 @@ export interface TextChange {
   text: string;
 }
 
-function count(text: string, part: string): number {
-  return text.split(part).length - 1;
+function places(text: string, part: string): number[] {
+  const found: number[] = [];
+  for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length)) found.push(at);
+  return found;
 }
 
 /**
- * The same citation in a note that may have changed since, such as by Sync, or null if it isn't there
- * as it was, or can't be told from another like it.
+ * The same citation in a note that may have changed since, such as by Sync, or null if it can't be
+ * told which one it is now: it changed, or one just like it was added or removed.
  */
 export function relocate(text: string, open: OpenCitation): OpenCitation | null {
-  if (count(text, open.source) !== open.copies) return null;
-  if (text.slice(open.from, open.to) === open.source) return open;
-  if (open.copies > 1) return null;
-  const from = text.indexOf(open.source);
+  const found = places(text, open.source);
+  if (found.length !== open.copies) return null;
+  const from = found[open.nth];
   return { ...open, from, to: from + open.source.length };
 }
 
