@@ -220,14 +220,44 @@ describe("Citation picker", function () {
       expect(await noteText()).toBe(`Models learn structure ${HIGHLIGHT} ${SHANNON}, as shown.\n`);
     });
 
-    it("drops the changes on Escape", async function () {
-      await citeAt(NOTE, NOTE.indexOf(WATSON));
-      await browser.keys("Backspace");
-      await browser.keys("Backspace");
-      expect(await chips()).toHaveLength(2);
-      await browser.keys("Escape");
+    it("drops the changes on Escape or a click outside", async function () {
+      for (const leave of [() => browser.keys("Escape"), () => browser.action("pointer").move({ x: 5, y: 300 }).down().up().perform()]) {
+        await citeAt(NOTE, NOTE.indexOf(WATSON));
+        await browser.keys("Backspace");
+        await browser.keys("Backspace");
+        expect(await chips()).toHaveLength(2);
+        await leave();
+        await closed();
+        expect(await noteText()).toBe(NOTE);
+      }
+    });
+
+    it("edits a citation in a table cell in live preview", async function () {
+      await obsidianPage.write("Table.md", `| Paper | Year |\n| --- | --- |\n| Text ${WATSON} | 1953 |\n\nEnd.\n`);
+      await obsidianPage.openFile("Table.md");
+      await setMode("live");
+      await $(`${VIEW.live} .cm-table-widget td`, { strict: false }).waitForDisplayed();
+      const at = await browser.execute((sel) => {
+        const range = document.createRange();
+        const text = document.querySelector(`${sel} .cm-table-widget td .table-cell-wrapper`)!.firstChild!;
+        range.setStart(text, 0);
+        range.setEnd(text, 2);
+        const box = range.getBoundingClientRect();
+        return { x: Math.round(box.x + 5), y: Math.round(box.y + box.height / 2) };
+      }, VIEW.live);
+      await browser.action("pointer").move(at).down().up().perform();
+      await $(`${VIEW.live} .cm-table-widget .cm-content`).waitForExist();
+      await browser.keys("End");
+      await browser.executeObsidianCommand("zite:insert-citation");
+      await $(".prompt-input").waitForDisplayed();
+      expect(await chips()).toEqual(["Watson, Nature, 1953, p. 4"]);
+      await search("shannon communication");
+      await browser.keys("Enter");
+      await browser.waitUntil(async () => (await chips()).length === 2);
+      await browser.keys("Enter");
       await closed();
-      expect(await noteText()).toBe(NOTE);
+      const cell = `| Text ${WATSON} [Shannon, Bell System Technical Journal, 1948](zotero://select/library/items/SHANNON4) | 1953 |`;
+      await browser.waitUntil(async () => (await noteText()).includes(cell), { timeoutMsg: "the cell didn't get the second paper" });
     });
 
     it("takes the citation out when every paper is removed", async function () {
