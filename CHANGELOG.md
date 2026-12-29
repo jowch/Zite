@@ -6,6 +6,8 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-29
+
 ### Added
 
 - Paste a DOI, PMID or PMCID into **Cite** to find that paper in your Zotero library: the ID alone, with its label (`doi:10.1038/171737a0`, `PMID: 13054692`), in a doi.org, PubMed or PubMed Central link, in many publishers' links that include the DOI, or inside a whole pasted reference. In the highlight search, it lists that paper's highlights. ([#77])
@@ -136,7 +138,8 @@ These matter only if you installed a development build.
 - A hover card left open when the plugin is disabled or updated now closes. ([#21])
 - Titles with Zotero's rich-text formatting, such as *Balanus amphitrite* or α₂, show in the picker in italics, subscript, superscript, bold or small caps instead of as raw `<i>` and `<sub>` tags with gaps around them. Typing matches the visible words only, so `sub` no longer finds every title with a subscript, and inserted link text never contains tags. ([#19])
 
-[Unreleased]: https://github.com/jowch/Zite/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/jowch/Zite/compare/0.3.1...HEAD
+[0.3.1]: https://github.com/jowch/Zite/compare/0.3.0...0.3.1
 [0.3.0]: https://github.com/jowch/Zite/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/jowch/Zite/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/jowch/Zite/compare/0.1.0...0.1.1
