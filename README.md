@@ -16,7 +16,12 @@ Write and cite in Obsidian, then paste into Google Docs or Word with live Zotero
   <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png" alt="The Cite picker with one paper added as a chip, and &quot;attention&quot; typed to find the next">
 </p>
 
-Run **Cite** and search all your Zotero libraries by title, author, journal, year, DOI, PMID or PMCID. Press Enter to add each paper, then Enter again to insert them as one citation. To edit a citation, put the cursor in or next to it and run **Cite** again.
+1. Press `Ctrl+P` (or `Cmd+P` on macOS) to open Obsidian's Command palette.
+2. Type "cite" and choose **Cite (insert citation)**.
+3. Search all your Zotero libraries by title, author, journal, year, DOI, PMID or PMCID.
+4. Press Enter to add each paper, then Enter again to insert them as one citation.
+
+To edit a citation, put the cursor in or next to it and run **Cite** again.
 
 ### Cite a highlight
 
@@ -68,6 +73,8 @@ The first time you click a citation, Obsidian asks about opening `zotero://` lin
 Zite can also read a synced library from zotero.org. Phones and tablets always use this; on a computer, it lets you work with Zotero closed. In Zite's settings, click **Sign in with Zotero** or [add your own API key](https://github.com/jowch/Zite/blob/main/docs/guide.md#reading-from-zoteroorg).
 
 ## Commands
+
+Run these from the Command palette (`Ctrl+P`, or `Cmd+P` on macOS).
 
 | Command | What it does |
 | --- | --- |
