@@ -1027,7 +1027,7 @@ export function compactCsl(csl: CslItem): CslItem {
   }
   for (const field of ["DOI", "PMID", "PMCID"] as const) {
     // Item types without the field, and Zotero before it had PMID and PMCID, keep it as a line in Extra.
-    const value = csl[field] ?? new RegExp(`(?:^|[;,])[ \\t]*${field}:[ \\t]*(\\S+)`, "im").exec(typeof csl.note === "string" ? csl.note : "")?.[1];
+    const value = csl[field] ?? new RegExp(`^[ \\t]*${field}:[ \\t]*(\\S+)`, "im").exec(typeof csl.note === "string" ? csl.note : "")?.[1];
     if (value) out[field] = value;
   }
   const parts = csl.issued?.["date-parts"]?.[0];
