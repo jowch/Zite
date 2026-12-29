@@ -42,8 +42,8 @@ The `e2e-beta` job tests the current Obsidian beta on every push and weekly. It 
 
 ### What's in the tests
 
-- **Fake Zotero** (`test/e2e/fake-zotero.ts`): answers on Zotero's port, 23119, like Zotero 10's local API. Tests can read its request log and take it offline. When Zite starts using more of Zotero's API, add it here and check its shape against Zotero's `server_localAPI.js`.
-- **Library** (`test/e2e/fixtures.ts`): a few well-known papers, a group library, two highlights and 3,000 generated items. Formatting is a simplified Nature and APA, not real CSL.
+- **Fake Zotero** (`test/e2e/fake-zotero.ts`): answers on Zotero's port, 23119, like Zotero 10's local API. Its formatting is a simplified Nature and APA, not real CSL. Tests can read its request log and take it offline. When Zite starts using more of Zotero's API, add it here and check its shape against Zotero's `server_localAPI.js`.
+- **Library** (`test/e2e/fixtures.ts`): a few well-known papers, a group library, two highlights and 3,000 generated items.
 - **Notes** (`test/e2e/vault/`): each test first resets the vault, the fake Zotero and Zite's caches.
 - **Performance** (`test/e2e/specs/performance.e2e.ts`): mostly counts requests to Zotero and citations redrawn while typing, which don't depend on the machine. Time limits are several times what CI needs, so only a large slowdown fails. CI lists the timings in the job summary.
 - **Copy and paste** (`test/e2e/specs/copy.e2e.ts`): runs **Copy with citations**, pastes into a test page in Chromium, Firefox and, on macOS, WebKit (Safari's engine), and checks the citations.

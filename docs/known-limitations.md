@@ -10,16 +10,16 @@ The short list is in the [README](../README.md#limitations).
 - **Zotero 7 is the oldest version that can work,** because it introduced the local API Zite uses. Zotero 10 is tested on macOS and Linux, and Zotero 11 only on Linux.
 - **In Zotero 11, a style you haven't installed needs the internet.** Zotero 11 keeps a downloaded style for only about 15 minutes. After that, with no connection, Zite shows short references. Styles that come with Zotero, such as Nature, APA and IEEE, always work. Install any other, such as Science, Cell or PNAS, in Zotero under Settings → Cite → Get additional styles.
 
-## With Zotero closed and no API key
+## Without the Zotero app or zotero.org
 
-Zite shows short references, not ones in your citation style, because it doesn't save formatted references. A paper missing from its saved copy of your library shows its link text. Everything fills in once Zotero is running.
+When Zite can't read from either, it shows short references, not ones in your citation style, because it doesn't save formatted references. A paper missing from its saved copy of your library shows its link text. Everything fills in once Zite can reach one of them.
 
 ## Reading from zotero.org
 
 - **Only synced changes show up.** A new paper or highlight appears after Zotero syncs it.
 - **Styles installed only in the Zotero app aren't available.** Use one from [zotero.org/styles](https://www.zotero.org/styles).
 - **Image highlights come from the Zotero app's files,** so they don't show on a phone or tablet.
-- **Some edits from other devices wait for the Zotero app.** This happens on a computer when the app hadn't synced recently before you closed it, or when the other device's clock is behind. They appear once the app runs and syncs.
+- **Some edits from other devices wait for the Zotero app.** This happens on a computer the first time Zite switches from the app to zotero.org (or the first time after a reload), if the app hadn't synced recently. It also happens whenever the other device's clock is behind. They appear once the app runs and syncs.
 - **Using two Zotero accounts:** if the app is signed in to a different account than your key, My Library comes only from the app. Until Zite has checked this, when the app first runs with the key or after a reload, papers from the key's My Library can briefly show too.
 - **Reloading empties search until it finishes.** A big library takes about 10 seconds from the app, or a minute or two from zotero.org.
 - **On iPhone, a citation opens in the Zotero app** if it's installed. Links to group libraries haven't been tried.
@@ -44,7 +44,7 @@ Zite shows short references, not ones in your citation style, because it doesn't
 
 - **Clicking a highlight does nothing if its PDF isn't on this computer.** Right-click the citation, choose **Show item in Zotero**, and open the PDF once. The link works from then on.
 - **An image highlight shows only after Zotero has drawn it on this computer,** such as when you create it or open its PDF. Until then, the hover card says "Image will load after opening the PDF in Zotero."
-- **Highlights in a PDF with no parent item can't be cited,** because the bibliography would have nothing to list. In Zotero, right-click the PDF and choose **Retrieve Metadata for PDF** or **Create Parent Item…**.
+- **Highlights in a PDF with no parent item don't show in the search,** because the bibliography would have nothing to list. In Zotero, right-click the PDF and choose **Retrieve Metadata for PDF** or **Create Parent Item…**.
 
 ## Display in Obsidian
 

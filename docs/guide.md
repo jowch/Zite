@@ -32,8 +32,8 @@ To add one citation to a document that already uses Zotero, put the cursor on th
 
 Run **Export to Word (.docx)**. Then open the file in Word on a computer and choose Zotero → Refresh.
 
-- **On a computer,** the file is saved next to the note. Zite never replaces an earlier export.
 - **On iPhone and iPad, and on Android with Obsidian 1.16 or later,** the share sheet opens, so you can save or send the file.
+- **Everywhere else,** the file is saved next to the note. Zite never replaces an earlier export.
 - Images, PDFs, audio, video and web pages are left out.
 
 ## Work with citations in a note
@@ -60,9 +60,9 @@ Run **Export to Word (.docx)**. Then open the file in Word on a computer and cho
 
 ## When Zotero is closed
 
-If you haven't signed in or added an API key, "Zotero offline" appears in the status bar. Citations keep their numbers, and hover cards and the bibliography show short references saved on this device. Full references return when Zotero is running again.
+If you've signed in or added an API key, Zite reads from zotero.org instead, unless **Read Zotero from** is set to **Zotero app only**.
 
-If you have, Zite reads from zotero.org instead.
+If Zite can't read from zotero.org either, "Zotero offline" appears in the status bar. Citations keep their numbers, and hover cards and the bibliography show short references saved on this device. Full references return once Zite can reach Zotero or zotero.org.
 
 ## Reading from zotero.org
 
